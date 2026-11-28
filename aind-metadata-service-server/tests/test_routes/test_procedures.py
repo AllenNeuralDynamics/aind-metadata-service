@@ -163,6 +163,42 @@ class TestRoute:
         assert response.status_code == 404
         assert "No Data Found" in response.json()["message"]
 
+    @patch("aind_labtracks_service_async_client.DefaultApi.get_tasks")
+    @patch("aind_sharepoint_service_async_client.DefaultApi.get_nsb2019")
+    @patch("aind_sharepoint_service_async_client.DefaultApi.get_nsb2023")
+    @patch("aind_sharepoint_service_async_client.DefaultApi.get_nsb_present")
+    @patch("aind_sharepoint_service_async_client.DefaultApi.get_las2020")
+    @patch("aind_smartsheet_service_async_client.DefaultApi.get_perfusions")
+    @patch(
+        "aind_dataverse_service_async_client.DefaultApi.get_water_restriction"
+    )
+    @patch("aind_dataverse_service_async_client.DefaultApi.get_histology")
+    def test_get_procedures_non_integer_subject_skips_labtracks(
+        self,
+        mock_get_histology: AsyncMock,
+        mock_get_water_restriction: AsyncMock,
+        mock_get_perfusions: AsyncMock,
+        mock_las: AsyncMock,
+        mock_nsb_present: AsyncMock,
+        mock_nsb2023: AsyncMock,
+        mock_nsb2019: AsyncMock,
+        mock_labtracks: AsyncMock,
+        client: TestClient,
+    ):
+        """Tests labtracks get_tasks is not called for non-integer ids"""
+        mock_nsb2019.return_value = []
+        mock_nsb2023.return_value = []
+        mock_nsb_present.return_value = []
+        mock_las.return_value = []
+        mock_get_perfusions.return_value = []
+        mock_get_water_restriction.return_value = []
+        mock_get_histology.return_value = []
+
+        response = client.get("/procedures/abc_123")
+        assert response.status_code == 404
+        mock_labtracks.assert_not_called()
+        mock_nsb2019.assert_called_once()
+
 
 if __name__ == "__main__":
     pytest.main([__file__])
