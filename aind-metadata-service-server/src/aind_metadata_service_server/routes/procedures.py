@@ -120,43 +120,79 @@ async def get_procedures(
         no_data_response = ModelResponse.no_data_found_error_response()
         return no_data_response.map_to_json_response()
 
-    # integrate protocols from smartsheet
-    protocol_names = mapper.get_protocols_list(procedures)
-    protocols_mapping = {}
-    for protocol_name in protocol_names:
-        protocol_records = await smartsheet_api_instance.get_protocols(
-            protocol_name=protocol_name
+    async def get_protocols_mapping() -> dict:
+        """Fetch protocols from smartsheet for the mapped procedures."""
+        protocol_names = mapper.get_protocols_list(procedures)
+        protocol_results = await gather(
+            *[
+                smartsheet_api_instance.get_protocols(
+                    protocol_name=protocol_name
+                )
+                for protocol_name in protocol_names
+            ]
         )
-        protocols_mapping[protocol_name] = (
-            protocol_records[0] if protocol_records else None
+        return {
+            name: (records[0] if records else None)
+            for name, records in zip(protocol_names, protocol_results)
+        }
+
+    async def get_tars_mapping() -> dict:
+        """Fetch injection materials from TARS for the mapped procedures."""
+        viruses = mapper.get_virus_strains(procedures)
+        prep_lot_responses = await gather(
+            *[
+                tars_api_instance.get_viral_prep_lots(
+                    lot=virus_strain, _request_timeout=10
+                )
+                for virus_strain in viruses
+            ]
         )
+        tars_mappers_by_strain = [
+            (
+                virus_strain,
+                [
+                    TarsMapper(prep_lot_data=prep_lot_data)
+                    for prep_lot_data in prep_lot_response
+                ],
+            )
+            for virus_strain, prep_lot_response in zip(
+                viruses, prep_lot_responses
+            )
+        ]
+        mappers_with_virus = [
+            tars_mapper
+            for _, tars_mappers in tars_mappers_by_strain
+            for tars_mapper in tars_mappers
+            if tars_mapper.virus_id
+        ]
+        virus_responses = await gather(
+            *[
+                tars_api_instance.get_viruses(
+                    name=tars_mapper.virus_id, _request_timeout=10
+                )
+                for tars_mapper in mappers_with_virus
+            ]
+        )
+        for tars_mapper, virus_response in zip(
+            mappers_with_virus, virus_responses
+        ):
+            tars_mapper.virus_data = virus_response
+        tars_mapping = {}
+        for virus_strain, tars_mappers in tars_mappers_by_strain:
+            for tars_mapper in tars_mappers:
+                tars_mapping[virus_strain] = (
+                    tars_mapper.map_to_viral_material_information()
+                )
+        return tars_mapping
+
+    # protocols (smartsheet) and injection materials (TARS) are independent,
+    # so fetch them concurrently, then integrate them in order
+    protocols_mapping, tars_mapping = await gather(
+        get_protocols_mapping(), get_tars_mapping()
+    )
     procedures = mapper.integrate_protocols_into_aind_procedures(
         procedures, protocols_mapping
     )
-
-    # integrate injection materials from TARS
-    # TODO: Optimize this by linking separate API calls in TARS service
-    viruses = mapper.get_virus_strains(procedures)
-    tars_mapping = {}
-    for virus_strain in viruses:
-        tars_prep_lot_response = await tars_api_instance.get_viral_prep_lots(
-            lot=virus_strain, _request_timeout=10
-        )
-        tars_mappers = [
-            TarsMapper(prep_lot_data=prep_lot_data)
-            for prep_lot_data in tars_prep_lot_response
-        ]
-        for tars_mapper in tars_mappers:
-            virus_id = tars_mapper.virus_id
-            if virus_id:
-                virus_response = await tars_api_instance.get_viruses(
-                    name=virus_id, _request_timeout=10
-                )
-                tars_mapper.virus_data = virus_response
-            tars_mapping[virus_strain] = (
-                tars_mapper.map_to_viral_material_information()
-            )
-
     procedures = mapper.integrate_injection_materials_into_aind_procedures(
         procedures, tars_mapping
     )
