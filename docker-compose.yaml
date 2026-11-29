@@ -18,7 +18,7 @@ services:
       - aind_metadata_service_v1
     env_file: "env/webapp.env"
   labtracks:
-    image: "ghcr.io/allenneuraldynamics/aind-labtracks-service-server:0.5.0"
+    image: "ghcr.io/allenneuraldynamics/aind-labtracks-service-server:0.5.2"
     env_file: "env/labtracks.env"
   mgi:
     image: "ghcr.io/allenneuraldynamics/aind-mgi-service-server:0.2.5"
@@ -40,7 +40,7 @@ services:
     image: "ghcr.io/allenneuraldynamics/aind-active-directory-service-server:0.1.5"
     env_file: "env/active_directory.env"
   aind_metadata_service_v1:
-    image: "ghcr.io/allenneuraldynamics/aind-metadata-service-server:1.9.3"
+    image: "ghcr.io/allenneuraldynamics/aind-metadata-service-server:1.9.4"
     depends_on:
       - labtracks
       - mgi
