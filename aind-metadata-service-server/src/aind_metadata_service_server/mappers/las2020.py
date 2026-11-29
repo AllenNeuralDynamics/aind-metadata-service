@@ -16,7 +16,6 @@ from aind_data_schema.components.injection_procedures import (
 )
 from aind_data_schema.components.subject_procedures import Surgery
 from aind_data_schema_models.coordinates import AnatomicalRelative
-from aind_data_schema_models.mouse_anatomy import InjectionTargets
 from aind_data_schema_models.units import TimeUnit, VolumeUnit
 from aind_sharepoint_service_async_client.models import (
     Las2020List,
@@ -24,6 +23,8 @@ from aind_sharepoint_service_async_client.models import (
     LASRosop,
 )
 from pydantic_core import ValidationError
+
+from aind_metadata_service_server.mappers.emapa import get_injection_target
 
 
 class IacucProtocol(Enum):
@@ -1276,7 +1277,7 @@ class MappedLASList:
         """Return Surgery as best as possible from a record."""
         procedures = []
         if self.has_ip_injection():
-            targeted_structure = InjectionTargets.INTRAPERITONEAL
+            targeted_structure = get_injection_target("INTRAPERITONEAL")
             injection_materials = (
                 [self.aind_dose_sub] if self.aind_dose_sub else []
             )
@@ -1298,7 +1299,7 @@ class MappedLASList:
                 )
             # Source is missing for injection materials
             ip_injection = Injection.model_construct(
-                targeted_structure=InjectionTargets.INTRAPERITONEAL,
+                targeted_structure=get_injection_target("INTRAPERITONEAL"),
                 injection_materials=injection_materials,
                 dynamics=[dynamics],
             )
@@ -1311,7 +1312,7 @@ class MappedLASList:
                     injection_materials = self.map_viral_materials(
                         injectable_materials=ro_info.injectable_materials
                     )
-                    targeted_structure = InjectionTargets.RETRO_ORBITAL
+                    targeted_structure = get_injection_target("RETRO_ORBITAL")
                     try:
                         dynamics = InjectionDynamics(
                             profile=InjectionProfile.BOLUS,

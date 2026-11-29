@@ -22,7 +22,6 @@ from aind_data_schema.core.procedures import (
     Procedures,
     Surgery,
 )
-from aind_data_schema_models.mouse_anatomy import InjectionTargets
 from aind_data_schema_models.specimen_procedure_types import (
     SpecimenProcedureType,
 )
@@ -43,6 +42,7 @@ from aind_smartsheet_service_async_client.models import (
 )
 from pydantic import ValidationError
 
+from aind_metadata_service_server.mappers.emapa import get_injection_target
 from aind_metadata_service_server.mappers.exaspim_procedures import (
     ExaspimProceduresMapper,
 )
@@ -228,7 +228,9 @@ class ProceduresMapper:
                 notes=None,
                 procedures=[
                     Injection.model_construct(
-                        targeted_structure=InjectionTargets.RETRO_ORBITAL,
+                        targeted_structure=get_injection_target(
+                            "RETRO_ORBITAL"
+                        ),
                     )
                 ],
             )
