@@ -21,6 +21,11 @@ from aind_metadata_service_server.sessions import (
 router = APIRouter()
 
 
+async def _empty_list() -> list:
+    """Awaitable placeholder that returns an empty list."""
+    return []
+
+
 @router.get(
     "/api/v2/procedures/{subject_id}",
     responses={
@@ -80,9 +85,13 @@ async def get_procedures(
     Return Procedure metadata.
     """
     tasks = list()
-    tasks.append(
-        labtracks_api_instance.get_tasks(subject_id, _request_timeout=20)
-    )
+    if subject_id.isdigit():
+        tasks.append(
+            labtracks_api_instance.get_tasks(subject_id, _request_timeout=20)
+        )
+    else:
+        # LabTracks only has integer subject ids; skip the call otherwise
+        tasks.append(_empty_list())
     tasks.append(
         sharepoint_api_instance.get_las2020(subject_id, _request_timeout=30)
     )

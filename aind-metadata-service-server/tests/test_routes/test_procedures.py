@@ -320,6 +320,7 @@ class TestRoute:
 
         response = client.get("api/v2/procedures/nonexistent_subject")
         assert response.status_code == 404
+        mock_labtracks.assert_not_called()
 
     @patch("aind_labtracks_service_async_client.DefaultApi.get_tasks")
     @patch("aind_sharepoint_service_async_client.DefaultApi.get_las2020")
