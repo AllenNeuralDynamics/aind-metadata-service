@@ -17,7 +17,7 @@ readme = "README.md"
 dynamic = ["version"]
 
 dependencies = [
-    'aind-labtracks-service-async-client>=0.5.0',
+    'aind-labtracks-service-async-client>=0.5.2',
     'aind-mgi-service-async-client>=0.2.5',
     'aind-tars-service-async-client>=0.1.5',
     'aind-smartsheet-service-async-client>=1.1.1',
