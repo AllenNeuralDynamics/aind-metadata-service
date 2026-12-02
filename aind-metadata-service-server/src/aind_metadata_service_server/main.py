@@ -26,6 +26,7 @@ from aind_metadata_service_server.routes import (
     user_email,
     v1_proxy,
 )
+from aind_metadata_service_server.sessions import lifespan
 
 warnings.filterwarnings(
     "ignore", category=UserWarning, message=r".*Pydantic serializer warnings.*"
@@ -65,6 +66,7 @@ app = FastAPI(
     description=description,
     summary="Serves data from various databases at AIND.",
     version=service_version,
+    lifespan=lifespan,
 )
 
 # noinspection PyTypeChecker

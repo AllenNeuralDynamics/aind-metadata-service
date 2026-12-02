@@ -17,14 +17,14 @@ readme = "README.md"
 dynamic = ["version"]
 
 dependencies = [
-    'aind-labtracks-service-async-client>=0.5.0',
-    'aind-mgi-service-async-client>=0.2.5',
-    'aind-tars-service-async-client>=0.1.5',
-    'aind-smartsheet-service-async-client>=1.1.0',
-    'aind-sharepoint-service-async-client>=0.3.1',
-    'aind-dataverse-service-async-client>=0.8.0',
-    'aind-active-directory-service-async-client>=0.1.5',
-    'orcid-service-async-client @ https://github.com/AllenNeuralDynamics/orcid-service/archive/refs/tags/v0.1.0.tar.gz#subdirectory=orcid-service-async-client',
+    'aind-labtracks-service-async-client>=0.5.2',
+    'aind-mgi-service-async-client>=0.2.6',
+    'aind-tars-service-async-client>=0.1.6',
+    'aind-smartsheet-service-async-client>=1.1.3',
+    'aind-sharepoint-service-async-client>=0.3.7',
+    'aind-dataverse-service-async-client>=0.8.2',
+    'aind-active-directory-service-async-client>=0.1.6',
+    'orcid-service-async-client @ https://github.com/AllenNeuralDynamics/orcid-service/archive/refs/tags/v0.1.1.tar.gz#subdirectory=orcid-service-async-client',
     'aind-data-schema==2.9.1',
     'aind-data-schema-models==6.3.1',
     'pydantic>=2.0',
@@ -32,7 +32,8 @@ dependencies = [
     'fastapi[standard]>=0.114.0',
     'aind-data-access-api==1.9.0',
     'python-json-logger',
-    'PyYAML'
+    'PyYAML',
+    'redis'
 ]
 
 [project.optional-dependencies]

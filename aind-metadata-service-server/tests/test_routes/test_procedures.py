@@ -1,5 +1,6 @@
 """Tests procedures route"""
 
+import asyncio
 import json
 from datetime import datetime
 from pathlib import Path
@@ -320,6 +321,7 @@ class TestRoute:
 
         response = client.get("api/v2/procedures/nonexistent_subject")
         assert response.status_code == 404
+        mock_labtracks.assert_not_called()
 
     @patch("aind_labtracks_service_async_client.DefaultApi.get_tasks")
     @patch("aind_sharepoint_service_async_client.DefaultApi.get_las2020")
@@ -488,6 +490,89 @@ class TestRoute:
             assert material["tars_identifiers"]["plasmid_tars_alias"] == [
                 "AiP123"
             ]
+
+    @patch("aind_labtracks_service_async_client.DefaultApi.get_tasks")
+    @patch("aind_sharepoint_service_async_client.DefaultApi.get_las2020")
+    @patch("aind_sharepoint_service_async_client.DefaultApi.get_nsb2019")
+    @patch("aind_sharepoint_service_async_client.DefaultApi.get_nsb2023")
+    @patch("aind_sharepoint_service_async_client.DefaultApi.get_nsb_present")
+    @patch("aind_smartsheet_service_async_client.DefaultApi.get_perfusions")
+    @patch("aind_smartsheet_service_async_client.DefaultApi.get_exaspim_info")
+    @patch("aind_smartsheet_service_async_client.DefaultApi.get_protocols")
+    @patch("aind_tars_service_async_client.DefaultApi.get_viral_prep_lots")
+    @patch("aind_tars_service_async_client.DefaultApi.get_viruses")
+    @patch(
+        "aind_dataverse_service_async_client.DefaultApi.get_water_restriction"
+    )
+    @patch("aind_dataverse_service_async_client.DefaultApi.get_histology")
+    def test_get_procedures_fetches_protocols_and_tars_concurrently(
+        self,
+        mock_get_histology: AsyncMock,
+        mock_get_water_restriction: AsyncMock,
+        mock_get_viruses: AsyncMock,
+        mock_get_viral_prep_lots: AsyncMock,
+        mock_get_protocols: AsyncMock,
+        mock_get_exaspim_info: AsyncMock,
+        mock_get_perfusions: AsyncMock,
+        mock_nsb_present: AsyncMock,
+        mock_nsb2023: AsyncMock,
+        mock_nsb2019: AsyncMock,
+        mock_las: AsyncMock,
+        mock_labtracks: AsyncMock,
+        client: TestClient,
+        mock_tars_prep_lot_230929,
+    ):
+        """Tests protocols lookups do not wait for tars lookups to finish.
+
+        The protocols mock only returns once the tars mock has been called,
+        so this times out if the two stages run one after the other.
+        """
+        tars_started = asyncio.Event()
+
+        async def get_viral_prep_lots(*args, **kwargs):
+            """Signal that the tars stage has started."""
+            tars_started.set()
+            return [mock_tars_prep_lot_230929]
+
+        async def get_protocols(*args, **kwargs):
+            """Wait for the tars stage to start."""
+            await asyncio.wait_for(tars_started.wait(), timeout=2)
+            return []
+
+        mock_labtracks.return_value = []
+        mock_las.return_value = []
+        mock_get_perfusions.return_value = []
+        mock_get_exaspim_info.return_value = None
+        mock_get_protocols.side_effect = get_protocols
+        mock_get_viral_prep_lots.side_effect = get_viral_prep_lots
+        mock_get_viruses.return_value = []
+        mock_nsb2019.return_value = []
+        mock_nsb2023.return_value = [
+            NSB2023List(
+                Date_x0020_of_x0020_Surgery="2022-01-03T00:00:00Z",
+                IACUC_x0020_Protocol_x0020__x002="2103",
+                Procedure="Sx-01 Visual Ctx 2P",
+                Burr_x0020_hole_x0020_1="Injection",
+                Burr1_x0020_Perform_x0020_During="Initial Surgery",
+                Virus_x0020_M_x002f_L=2.0,
+                Virus_x0020_A_x002f_P=-1.5,
+                Virus_x0020_D_x002f_V=3.0,
+                Virus_x0020_Hemisphere="Right",
+                Inj1Type="Nanoject (Pressure)",
+                inj1volperdepth=500.0,
+                Burr_x0020_1_x0020_Injectable_x0="230929-12",
+                Burr_x0020_1_x0020_Injectable_x03="1e12",
+                SurgeryStatus="Ready for Feedback",
+            )
+        ]
+        mock_nsb_present.return_value = []
+        mock_get_water_restriction.return_value = []
+        mock_get_histology.return_value = []
+
+        response = client.get("api/v2/procedures/000000")
+        assert response.status_code in (200, 400)
+        assert mock_get_protocols.await_count > 0
+        assert mock_get_viral_prep_lots.await_count > 0
 
     @patch("aind_smartsheet_service_async_client.DefaultApi.get_exaspim_info")
     def test_get_exaspim_procedures_success(
