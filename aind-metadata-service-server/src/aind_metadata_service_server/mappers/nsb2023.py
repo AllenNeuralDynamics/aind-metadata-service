@@ -4537,26 +4537,10 @@ class MappedNSBList:
             cran_during_info = self.surgery_during_info(cran_during)
             bregma_to_lambda_distance = self.aind_breg2_lamb
             implant_part_number = self.aind_implant_id_coverslip_type
-            if craniotomy_type == CraniotomyType.FIVE_MM:
-                craniotomy_coordinates_reference = (
-                    CoordinateReferenceLocation.LAMBDA
-                )
-                craniotomy_size = Decimal("5")
-            elif craniotomy_type == CraniotomyType.THREE_MM:
-                craniotomy_coordinates_reference = None
-                craniotomy_size = Decimal("3")
-            else:
-                craniotomy_coordinates_reference = None
-                craniotomy_size = None
-
             cran_procedure = Craniotomy.model_construct(
                 craniotomy_type=craniotomy_type,
-                craniotomy_size=craniotomy_size,
                 recovery_time=cran_during_info.recovery_time,
                 bregma_to_lambda_distance=bregma_to_lambda_distance,
-                craniotomy_coordinates_reference=(
-                    craniotomy_coordinates_reference
-                ),
                 implant_part_number=implant_part_number,
             )
             headpost_info = HeadPostInfo.from_hp_and_hp_type(
@@ -4647,10 +4631,8 @@ class MappedNSBList:
                             burr_hole_info.coordinate_depth
                         ),
                         injection_angle=burr_hole_info.angle,
-                        injection_current=burr_hole_info.inj_current,
                         injection_duration=burr_hole_info.inj_duration,
                         injection_volume=burr_hole_info.inj_volume,
-                        alternating_current=burr_hole_info.alternating_current,
                         recovery_time=burr_during_info.recovery_time,
                         instrument_id=burr_during_info.instrument_id,
                         bregma_to_lambda_distance=self.aind_breg2_lamb,
