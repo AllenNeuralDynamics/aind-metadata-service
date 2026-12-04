@@ -678,9 +678,17 @@ class ProceduresMapper:
                                 )
                                 if titer is not None:
                                     info_dict["titer"] = titer
-                                new_material = ViralMaterial.model_construct(
-                                    **info_dict
-                                )
+                                try:
+                                    new_material = (
+                                        ViralMaterial.model_validate(info_dict)
+                                    )
+                                except ValidationError:
+                                    # Keep partial TARS data if invalid
+                                    new_material = (
+                                        ViralMaterial.model_construct(
+                                            **info_dict
+                                        )
+                                    )
                                 procedure.injection_materials[idx] = (
                                     new_material
                                 )

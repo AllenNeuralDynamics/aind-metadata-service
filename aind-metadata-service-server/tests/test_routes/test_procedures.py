@@ -521,6 +521,7 @@ class TestRoute:
         mock_labtracks: AsyncMock,
         client: TestClient,
         mock_tars_prep_lot_230929,
+        mock_tars_virus_v123,
     ):
         """Tests protocols lookups do not wait for tars lookups to finish.
 
@@ -545,7 +546,13 @@ class TestRoute:
         mock_get_exaspim_info.return_value = None
         mock_get_protocols.side_effect = get_protocols
         mock_get_viral_prep_lots.side_effect = get_viral_prep_lots
-        mock_get_viruses.return_value = []
+        mock_tars_virus_v123.molecules = [
+            {
+                "fullName": "pAAV-test-virus",
+                "aliases": [{"isPreferred": True, "name": "AiP123"}],
+            }
+        ]
+        mock_get_viruses.return_value = [mock_tars_virus_v123]
         mock_nsb2019.return_value = []
         mock_nsb2023.return_value = [
             NSB2023List(
