@@ -21,6 +21,10 @@ from aind_sharepoint_service_async_client.models import (
     LASRosop,
 )
 
+from aind_metadata_service_server.mappers.utils import (
+    validate_or_construct,
+)
+
 
 class IacucProtocol(Enum):
     """Enum class for Iacuc Protocols."""
@@ -161,7 +165,8 @@ class MappedLASList:
                     concentration_value = parens_match.group(1)
                     concentration_unit = parens_match.group(3).lower()
 
-            return NonViralMaterial.model_construct(
+            return validate_or_construct(
+                NonViralMaterial,
                 name=material,
                 concentration=self._parse_basic_decimal_str(
                     concentration_value
@@ -170,7 +175,8 @@ class MappedLASList:
             )
         else:
             # If it doesn't match pattern, return full string in name
-            return NonViralMaterial.model_construct(
+            return validate_or_construct(
+                NonViralMaterial,
                 name=dose_sub,
             )
 
@@ -2388,8 +2394,11 @@ class MappedLASList:
         for material in injectable_materials:
             titer, unit = self._parse_titer(getattr(material, "titer", None))
             viral_materials.append(
-                ViralMaterial.model_construct(
-                    name=material.prep_lot_id, titer=titer, titer_unit=unit
+                validate_or_construct(
+                    ViralMaterial,
+                    name=material.prep_lot_id,
+                    titer=titer,
+                    titer_unit=unit,
                 )
             )
         return viral_materials
@@ -2398,7 +2407,8 @@ class MappedLASList:
         """Return Surgery as best as possible from a record."""
         procedures = []
         if self.has_ip_injection():
-            ip_injection = IntraperitonealInjection.model_construct(
+            ip_injection = validate_or_construct(
+                IntraperitonealInjection,
                 injection_materials=(
                     [self.aind_dose_sub] if self.aind_dose_sub else []
                 ),
@@ -2414,7 +2424,8 @@ class MappedLASList:
                     injection_materials = self.map_viral_materials(
                         injectable_materials=ro_info.injectable_materials
                     )
-                    ro_injection = RetroOrbitalInjection.model_construct(
+                    ro_injection = validate_or_construct(
+                        RetroOrbitalInjection,
                         injection_volume=ro_info.injection_volume,
                         injection_eye=ro_info.injection_eye,
                         injection_materials=injection_materials,
@@ -2426,7 +2437,8 @@ class MappedLASList:
                 if self.aind_author_id
                 else self.aind_author_lookup_id
             )
-            return Surgery.model_construct(
+            return validate_or_construct(
+                Surgery,
                 experimenter_full_name=name,
                 iacuc_protocol=self.aind_protocol,
                 start_date=self.aind_n_start_date,

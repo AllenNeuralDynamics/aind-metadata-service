@@ -17,6 +17,10 @@ from aind_dataverse_service_async_client.models import (
     HistologyWashModel,
 )
 
+from aind_metadata_service_server.mappers.utils import (
+    validate_or_construct,
+)
+
 
 class SpecimenProcedureMapper:
     """Class to handle mapping of specimen procedure data."""
@@ -79,7 +83,8 @@ class SpecimenProcedureMapper:
         ]
         start_time = washes[0].start_time if washes else None
         end_time = self._get_last_valid_end_time(washes)
-        return SpecimenProcedure.model_construct(
+        return validate_or_construct(
+            SpecimenProcedure,
             specimen_id=data.specimen_id,
             procedure_type=procedure_type,
             protocol_id=data.protocol_id,
@@ -99,7 +104,8 @@ class SpecimenProcedureMapper:
     ) -> List[Reagent]:
         """Maps reagent data from dataverse to Reagent models"""
         return [
-            Reagent.model_construct(
+            validate_or_construct(
+                Reagent,
                 name=reagent.name,
                 source=Organization.from_name(reagent.source),
                 lot_number=reagent.lot_number,
@@ -124,7 +130,8 @@ class SpecimenProcedureMapper:
         immunolabeling_procedures = []
         for wash in data.washes or []:
             immunolabeling_procedures.append(
-                SpecimenProcedure.model_construct(
+                validate_or_construct(
+                    SpecimenProcedure,
                     specimen_id=data.specimen_id,
                     procedure_type=SpecimenProcedureType.IMMUNOLABELING,
                     protocol_id=data.protocol_id,
@@ -152,4 +159,6 @@ class SpecimenProcedureMapper:
             label = ImmunolabelClass.SECONDARY
         else:
             return None
-        return Antibody.model_construct(immunolabel_class=label, mass=None)
+        return validate_or_construct(
+            Antibody, immunolabel_class=label, mass=None
+        )

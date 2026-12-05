@@ -44,6 +44,9 @@ from aind_metadata_service_server.mappers.perfusion import PerfusionMapper
 from aind_metadata_service_server.mappers.specimen_procedures import (
     SpecimenProcedureMapper,
 )
+from aind_metadata_service_server.mappers.utils import (
+    validate_or_construct,
+)
 
 
 class LabTracksTaskStatuses(Enum):
@@ -250,7 +253,8 @@ class ProceduresMapper:
                 {str(task.task_object)} if task.task_object else set()
             )
 
-            return Surgery.model_construct(
+            return validate_or_construct(
+                Surgery,
                 start_date=start_date,
                 experimenter_full_name=experimenter_full_name,
                 iacuc_protocol=iacuc_protocol,
@@ -259,8 +263,8 @@ class ProceduresMapper:
                 anaesthesia=None,
                 notes=None,
                 procedures=[
-                    Perfusion.model_construct(
-                        output_specimen_ids=output_specimen_ids
+                    validate_or_construct(
+                        Perfusion, output_specimen_ids=output_specimen_ids
                     )
                 ],
             )
@@ -268,7 +272,8 @@ class ProceduresMapper:
         elif (
             LabTracksProcedures.RO_INJECTION.value.lower() in type_name.lower()
         ):
-            return Surgery.model_construct(
+            return validate_or_construct(
+                Surgery,
                 start_date=start_date,
                 experimenter_full_name=experimenter_full_name,
                 iacuc_protocol=iacuc_protocol,
@@ -277,8 +282,10 @@ class ProceduresMapper:
                 anaesthesia=None,
                 notes=None,
                 procedures=[
-                    RetroOrbitalInjection.model_construct(
-                        injection_volume=None, injection_eye=None
+                    validate_or_construct(
+                        RetroOrbitalInjection,
+                        injection_volume=None,
+                        injection_eye=None,
                     )
                 ],
             )
@@ -564,9 +571,17 @@ class ProceduresMapper:
                                 )
                                 if titer is not None:
                                     info_dict["titer"] = titer
-                                new_material = ViralMaterial.model_construct(
-                                    **info_dict
-                                )
+                                try:
+                                    new_material = (
+                                        ViralMaterial.model_validate(info_dict)
+                                    )
+                                except ValidationError:
+                                    # Keep partial TARS data if invalid
+                                    new_material = (
+                                        ViralMaterial.model_construct(
+                                            **info_dict
+                                        )
+                                    )
                                 procedure.injection_materials[idx] = (
                                     new_material
                                 )

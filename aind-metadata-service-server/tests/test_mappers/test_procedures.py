@@ -366,10 +366,41 @@ class TestProcedures(unittest.TestCase):
         inj = merged.subject_procedures[0].procedures[0]
         self.assertEqual(inj.injection_materials[0].titer, 413000000000)
         self.assertEqual(
-            inj.injection_materials[0].tars_identifiers,
+            inj.injection_materials[0].tars_identifiers.model_dump(),
             tars_material.tars_identifiers.model_dump(),
         )
         self.assertIsNone(inj.injection_materials[1].titer)
+
+    def test_integrate_injection_materials_invalid_falls_back(self):
+        """Tests invalid TARS data falls back to model_construct"""
+        tars_material = ViralMaterialInformation.model_construct(
+            name=None, stock_titer=413000000000
+        )
+        procedures = Procedures(
+            subject_id="12345",
+            subject_procedures=[
+                Surgery.model_construct(
+                    procedures=[
+                        NanojectInjection.model_construct(
+                            injection_materials=[
+                                ViralMaterial.model_construct(
+                                    name="12345", titer=1
+                                )
+                            ]
+                        )
+                    ]
+                )
+            ],
+        )
+        mapper = ProceduresMapper()
+        merged = mapper.integrate_injection_materials_into_aind_procedures(
+            procedures, {"12345": tars_material}
+        )
+        material = (
+            merged.subject_procedures[0].procedures[0].injection_materials[0]
+        )
+        self.assertIsNone(material.name)
+        self.assertEqual(material.titer, 1)
 
     def test_integrate_injection_materials_no_procedures(self):
         """Tests that nothing breaks if there are no procedures"""
