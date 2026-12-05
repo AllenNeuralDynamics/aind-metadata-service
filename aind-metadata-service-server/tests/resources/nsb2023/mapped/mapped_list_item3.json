@@ -19,18 +19,24 @@
         "well_part_number": "0160-200-36",
         "well_type": "Neuropixel",
         "procedure_type": "Headframe",
+        "protocol_id": null,
         "headframe_material": null
       },
       {
-        "injection_materials": [{"addgene_id": null,
-                                           "material_type": "Virus",
-                                           "name": "220916-4",
-                                           "tars_identifiers": null,
-                                           "titer": 18000000000000,
-                                           "titer_unit": "gc/mL"}],
+        "injection_materials": [
+          {
+            "addgene_id": null,
+            "material_type": "Virus",
+            "name": "220916-4",
+            "tars_identifiers": null,
+            "titer": 18000000000000,
+            "titer_unit": "gc/mL"
+          }
+        ],
         "recovery_time": "25.0",
         "injection_duration": null,
         "instrument_id": null,
+        "protocol_id": null,
         "injection_coordinate_ml": "3.0",
         "injection_coordinate_ap": "-2.45",
         "injection_coordinate_depth": [
@@ -57,6 +63,7 @@
     ],
     "notes": null,
     "procedure_type": "Surgery",
+    "protocol_id": null,
     "weight_unit": "gram"
   },
   {
@@ -74,15 +81,20 @@
     "workstation_id": null,
     "procedures": [
       {
-        "injection_materials": [{"addgene_id": null,
-                                           "material_type": "Virus",
-                                           "name": "221110",
-                                           "tars_identifiers": null,
-                                           "titer": 10700000000,
-                                           "titer_unit": "gc/mL"}],
+        "injection_materials": [
+          {
+            "addgene_id": null,
+            "material_type": "Virus",
+            "name": "221110",
+            "tars_identifiers": null,
+            "titer": 10700000000,
+            "titer_unit": "gc/mL"
+          }
+        ],
         "recovery_time": "30.0",
         "injection_duration": null,
         "instrument_id": null,
+        "protocol_id": null,
         "injection_coordinate_ml": "3.0",
         "injection_coordinate_ap": "-2.45",
         "injection_coordinate_depth": null,
@@ -103,6 +115,7 @@
     ],
     "notes": null,
     "procedure_type": "Surgery",
+    "protocol_id": null,
     "weight_unit": "gram"
   },
   {
@@ -119,6 +132,7 @@
         "recovery_time": null,
         "injection_duration": null,
         "instrument_id": null,
+        "protocol_id": null,
         "injection_coordinate_ml": null,
         "injection_coordinate_ap": null,
         "injection_coordinate_depth": null,
@@ -141,6 +155,7 @@
     ],
     "notes": null,
     "procedure_type": "Surgery",
+    "protocol_id": null,
     "weight_unit": "gram"
   }
 ]

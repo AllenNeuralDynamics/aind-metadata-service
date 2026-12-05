@@ -147,8 +147,10 @@ class TestSpecimenProcedureMapper(unittest.TestCase):
         delipidation = procedures[0]
         self.assertEqual("744742-01", delipidation.specimen_id)
         self.assertEqual(
-            "https://www.protocols.io/edit/"
-            "refractive-index-matching-ethyl-cinnamate-cukpwuvn",
+            [
+                "https://www.protocols.io/edit/"
+                "refractive-index-matching-ethyl-cinnamate-cukpwuvn"
+            ],
             delipidation.protocol_id,
         )
         self.assertEqual(
@@ -160,10 +162,10 @@ class TestSpecimenProcedureMapper(unittest.TestCase):
         self.assertEqual(date(2025, 2, 5), delipidation.end_date)
         self.assertEqual(3, len(delipidation.reagents))
         self.assertEqual(
-            "PRIMARY", procedures[1].antibodies.immunolabel_class.name
+            "PRIMARY", procedures[1].antibodies[0].immunolabel_class.name
         )
         self.assertEqual(
-            "SECONDARY", procedures[2].antibodies.immunolabel_class.name
+            "SECONDARY", procedures[2].antibodies[0].immunolabel_class.name
         )
         self.assertEqual(
             "SmartSPIM Refractive Index Matching",

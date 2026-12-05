@@ -38,6 +38,9 @@ from aind_sharepoint_service_async_client.models import (
     NSB2023SurgeryStatus,
 )
 
+from aind_metadata_service_server.mappers.utils import (
+    validate_or_construct,
+)
 from aind_metadata_service_server.models import IntendedMeasurementInformation
 
 
@@ -386,6 +389,14 @@ class MappedNSBList:
             return self.SCHEMA_ACRONYM_MAP.get(acronym, None)
         else:
             return None
+
+    @staticmethod
+    def _first_target(
+        burr_hole_info: "BurrHoleInfo",
+    ) -> Optional[CCFStructure]:
+        """Returns the first intended structure, or None if there is none."""
+        targets = burr_hole_info.intended_ccf_target
+        return targets[0] if targets else None
 
     @property
     def aind_age_at_injection(self) -> Optional[Decimal]:
@@ -4229,7 +4240,8 @@ class MappedNSBList:
                     self.SCIENTIFIC_NOTATION_REGEX,
                     injectable_material.titer_str,
                 ).group(0)
-                viral = ViralMaterial.model_construct(
+                viral = validate_or_construct(
+                    ViralMaterial,
                     name=injectable_material.material,
                     titer=self._parse_titer_str(titer),
                 )
@@ -4242,7 +4254,8 @@ class MappedNSBList:
                 concentration = re.search(
                     self.CONCENTRATION_REGEX, injectable_material.titer_str
                 ).group(1)
-                non_viral = NonViralMaterial.model_construct(
+                non_viral = validate_or_construct(
+                    NonViralMaterial,
                     name=injectable_material.material,
                     concentration=self._parse_concentration_str(concentration),
                 )
@@ -4268,21 +4281,24 @@ class MappedNSBList:
     def _map_burr_fiber_probe(self, burr_info: BurrHoleInfo) -> FiberProbe:
         """Constructs a fiber probe"""
         if burr_info.fiber_type == FiberType.STANDARD:
-            return FiberProbe.model_construct(
+            return validate_or_construct(
+                FiberProbe,
                 manufacturer=Organization.NEUROPHOTOMETRICS,
-                core_diameter=200,
-                numerical_aperture=0.37,
+                core_diameter=Decimal("200"),
+                numerical_aperture=Decimal("0.37"),
                 ferrule_material=FerruleMaterial.CERAMIC,
                 total_length=burr_info.fiber_implant_length,
             )
         elif burr_info.fiber_type == FiberType.CUSTOM:
             # if custom, specs are stored in requestor comments
-            return FiberProbe.model_construct(
+            return validate_or_construct(
+                FiberProbe,
                 total_length=burr_info.fiber_implant_length,
                 notes=self.aind_long_requestor_comments,
             )
         else:
-            return FiberProbe.model_construct(
+            return validate_or_construct(
+                FiberProbe,
                 total_length=burr_info.fiber_implant_length,
             )
 
@@ -4499,7 +4515,8 @@ class MappedNSBList:
             )
 
             # Missing protocol_id
-            headframe_procedure = Headframe.model_construct(
+            headframe_procedure = validate_or_construct(
+                Headframe,
                 headframe_type=headpost_info.headframe_type,
                 headframe_part_number=headpost_info.headframe_part_number,
                 headframe_material=headpost_info.headframe_material,
@@ -4508,7 +4525,8 @@ class MappedNSBList:
             )
             # add to respective surgery
             if hp_during == During.INITIAL:
-                initial_anaesthesia = Anaesthetic.model_construct(
+                initial_anaesthesia = validate_or_construct(
+                    Anaesthetic,
                     type="isoflurane",
                     duration=(
                         hf_surgery_during_info.anaesthetic_duration_in_minutes
@@ -4518,7 +4536,8 @@ class MappedNSBList:
                 initial_workstation_id = self.aind_hp_work_station
                 initial_procedures.append(headframe_procedure)
             elif hp_during == During.FOLLOW_UP:
-                followup_anaesthesia = Anaesthetic.model_construct(
+                followup_anaesthesia = validate_or_construct(
+                    Anaesthetic,
                     type="isoflurane",
                     duration=(
                         hf_surgery_during_info.anaesthetic_duration_in_minutes
@@ -4537,7 +4556,8 @@ class MappedNSBList:
             cran_during_info = self.surgery_during_info(cran_during)
             bregma_to_lambda_distance = self.aind_breg2_lamb
             implant_part_number = self.aind_implant_id_coverslip_type
-            cran_procedure = Craniotomy.model_construct(
+            cran_procedure = validate_or_construct(
+                Craniotomy,
                 craniotomy_type=craniotomy_type,
                 recovery_time=cran_during_info.recovery_time,
                 bregma_to_lambda_distance=bregma_to_lambda_distance,
@@ -4548,7 +4568,8 @@ class MappedNSBList:
             )
 
             # all craniotomies are done with headframe.
-            headframe_procedure = Headframe.model_construct(
+            headframe_procedure = validate_or_construct(
+                Headframe,
                 headframe_type=headpost_info.headframe_type,
                 headframe_part_number=headpost_info.headframe_part_number,
                 headframe_material=headpost_info.headframe_material,
@@ -4557,7 +4578,8 @@ class MappedNSBList:
             )
 
             if cran_during == During.INITIAL:
-                initial_anaesthesia = Anaesthetic.model_construct(
+                initial_anaesthesia = validate_or_construct(
+                    Anaesthetic,
                     type="isoflurane",
                     duration=cran_during_info.anaesthetic_duration_in_minutes,
                     level=cran_during_info.anaesthetic_level,
@@ -4566,7 +4588,8 @@ class MappedNSBList:
                 initial_procedures.append(cran_procedure)
                 initial_procedures.append(headframe_procedure)
             elif cran_during == During.FOLLOW_UP:
-                followup_anaesthesia = Anaesthetic.model_construct(
+                followup_anaesthesia = validate_or_construct(
+                    Anaesthetic,
                     type="isoflurane",
                     duration=cran_during_info.anaesthetic_duration_in_minutes,
                     level=cran_during_info.anaesthetic_level,
@@ -4595,7 +4618,8 @@ class MappedNSBList:
                     burr_hole_info.inj_materials
                 )
                 if burr_hole_info.inj_type == InjectionType.IONTOPHORESIS:
-                    injection_proc = IontophoresisInjection.model_construct(
+                    injection_proc = validate_or_construct(
+                        IontophoresisInjection,
                         injection_hemisphere=burr_hole_info.hemisphere,
                         injection_coordinate_ml=burr_hole_info.coordinate_ml,
                         injection_coordinate_ap=burr_hole_info.coordinate_ap,
@@ -4613,17 +4637,11 @@ class MappedNSBList:
                             CoordinateReferenceLocation.BREGMA
                         ),
                         injection_materials=injection_materials,
-                        targeted_structure=(
-                            burr_hole_info.intended_ccf_target[0]
-                            if isinstance(
-                                burr_hole_info.intended_ccf_target, list
-                            )
-                            and len(burr_hole_info.intended_ccf_target) == 1
-                            else burr_hole_info.intended_ccf_target
-                        ),
+                        targeted_structure=self._first_target(burr_hole_info),
                     )
                 elif burr_hole_info.inj_type == InjectionType.NANOJECT:
-                    injection_proc = NanojectInjection.model_construct(
+                    injection_proc = validate_or_construct(
+                        NanojectInjection,
                         injection_hemisphere=burr_hole_info.hemisphere,
                         injection_coordinate_ml=burr_hole_info.coordinate_ml,
                         injection_coordinate_ap=burr_hole_info.coordinate_ap,
@@ -4640,17 +4658,11 @@ class MappedNSBList:
                             CoordinateReferenceLocation.BREGMA
                         ),
                         injection_materials=injection_materials,
-                        targeted_structure=(
-                            burr_hole_info.intended_ccf_target[0]
-                            if isinstance(
-                                burr_hole_info.intended_ccf_target, list
-                            )
-                            and len(burr_hole_info.intended_ccf_target) == 1
-                            else burr_hole_info.intended_ccf_target
-                        ),
+                        targeted_structure=self._first_target(burr_hole_info),
                     )
                 else:
-                    injection_proc = BrainInjection.model_construct(
+                    injection_proc = validate_or_construct(
+                        BrainInjection,
                         injection_hemisphere=burr_hole_info.hemisphere,
                         injection_coordinate_ml=burr_hole_info.coordinate_ml,
                         injection_coordinate_ap=burr_hole_info.coordinate_ap,
@@ -4666,17 +4678,11 @@ class MappedNSBList:
                             CoordinateReferenceLocation.BREGMA
                         ),
                         injection_materials=injection_materials,
-                        targeted_structure=(
-                            burr_hole_info.intended_ccf_target[0]
-                            if isinstance(
-                                burr_hole_info.intended_ccf_target, list
-                            )
-                            and len(burr_hole_info.intended_ccf_target) == 1
-                            else burr_hole_info.intended_ccf_target
-                        ),
+                        targeted_structure=self._first_target(burr_hole_info),
                     )
                 if burr_hole_info.during == During.INITIAL:
-                    initial_anaesthesia = Anaesthetic.model_construct(
+                    initial_anaesthesia = validate_or_construct(
+                        Anaesthetic,
                         type="isoflurane",
                         duration=burr_during_info.anaesthetic_duration_in_minutes,
                         level=burr_during_info.anaesthetic_level,
@@ -4684,7 +4690,8 @@ class MappedNSBList:
                     initial_workstation_id = burr_during_info.workstation_id
                     initial_procedures.append(injection_proc)
                 elif burr_hole_info.during == During.FOLLOW_UP:
-                    followup_anaesthesia = Anaesthetic.model_construct(
+                    followup_anaesthesia = validate_or_construct(
+                        Anaesthetic,
                         type="isoflurane",
                         duration=burr_during_info.anaesthetic_duration_in_minutes,
                         level=burr_during_info.anaesthetic_level,
@@ -4706,14 +4713,10 @@ class MappedNSBList:
                 )
                 bregma_to_lambda_distance = self.aind_breg2_lamb
                 fiber_probe = self._map_burr_fiber_probe(burr_hole_info)
-                ophys_probe = OphysProbe.model_construct(
+                ophys_probe = validate_or_construct(
+                    OphysProbe,
                     ophys_probe=fiber_probe,
-                    targeted_structure=(
-                        burr_hole_info.intended_ccf_target[0]
-                        if isinstance(burr_hole_info.intended_ccf_target, list)
-                        and len(burr_hole_info.intended_ccf_target) == 1
-                        else burr_hole_info.intended_ccf_target
-                    ),
+                    targeted_structure=self._first_target(burr_hole_info),
                     stereotactic_coordinate_ml=burr_hole_info.coordinate_ml,
                     stereotactic_coordinate_ap=burr_hole_info.coordinate_ap,
                     stereotactic_coordinate_dv=(
@@ -4725,11 +4728,12 @@ class MappedNSBList:
                         CoordinateReferenceLocation.BREGMA
                     ),
                 )
-                fiber_implant_proc = FiberImplant.model_construct(
-                    probes=[ophys_probe]
+                fiber_implant_proc = validate_or_construct(
+                    FiberImplant, probes=[ophys_probe]
                 )
                 if burr_hole_info.during == During.INITIAL:
-                    initial_anaesthesia = Anaesthetic.model_construct(
+                    initial_anaesthesia = validate_or_construct(
+                        Anaesthetic,
                         type="isoflurane",
                         duration=burr_during_info.anaesthetic_duration_in_minutes,
                         level=burr_during_info.anaesthetic_level,
@@ -4737,7 +4741,8 @@ class MappedNSBList:
                     initial_workstation_id = burr_during_info.workstation_id
                     initial_procedures.append(fiber_implant_proc)
                 elif burr_hole_info.during == During.FOLLOW_UP:
-                    followup_anaesthesia = Anaesthetic.model_construct(
+                    followup_anaesthesia = validate_or_construct(
+                        Anaesthetic,
                         type="isoflurane",
                         duration=burr_during_info.anaesthetic_duration_in_minutes,
                         level=burr_during_info.anaesthetic_level,
@@ -4750,7 +4755,8 @@ class MappedNSBList:
         surgeries = []
         if initial_procedures:
             self.assign_fiber_probe_names(initial_procedures)
-            initial_surgery = Surgery.model_construct(
+            initial_surgery = validate_or_construct(
+                Surgery,
                 start_date=initial_start_date,
                 experimenter_full_name=initial_surgeon,
                 iacuc_protocol=iacuc_protocol,
@@ -4764,7 +4770,8 @@ class MappedNSBList:
             surgeries.append(initial_surgery)
         if followup_procedures:
             self.assign_fiber_probe_names(followup_procedures)
-            followup_surgery = Surgery.model_construct(
+            followup_surgery = validate_or_construct(
+                Surgery,
                 start_date=followup_start_date,
                 experimenter_full_name=followup_surgeon,
                 iacuc_protocol=iacuc_protocol,
@@ -4780,7 +4787,8 @@ class MappedNSBList:
         # any other mapped procedures without During info will be put into one surgery object
         if other_procedures:
             self.assign_fiber_probe_names(other_procedures)
-            other_surgery = Surgery.model_construct(
+            other_surgery = validate_or_construct(
+                Surgery,
                 start_date=None,
                 experimenter_full_name="NSB",
                 iacuc_protocol=iacuc_protocol,

@@ -1,6 +1,7 @@
 [
    {
       "procedure_type": "Surgery",
+      "protocol_id": null,
       "start_date": "2022-01-03",
       "experimenter_full_name": "NSB-2846",
       "iacuc_protocol": "2103",
@@ -17,6 +18,7 @@
       "procedures": [
          {
             "procedure_type": "Craniotomy",
+            "protocol_id": null,
             "craniotomy_type": "3 mm",
             "craniotomy_hemisphere": null,
             "bregma_to_lambda_distance": null,
@@ -29,6 +31,7 @@
          },
          {
             "procedure_type": "Headframe",
+            "protocol_id": null,
             "headframe_type": "Motor Ctx",
             "headframe_part_number": "0160-100-51",
             "headframe_material": null,
@@ -42,6 +45,7 @@
             "injection_duration": null,
             "injection_duration_unit": "minute",
             "instrument_id": null,
+            "protocol_id": null,
             "injection_coordinate_ml": "-5.2",
             "injection_coordinate_ap": "-0.85",
             "injection_coordinate_depth": [
@@ -53,20 +57,12 @@
             "bregma_to_lambda_unit": "millimeter",
             "injection_angle": "0.0",
             "injection_angle_unit": "degrees",
-            "targeted_structure": [
-               {
-                  "atlas": "CCFv3",
-                  "name": "Nucleus accumbens",
-                  "acronym": "ACB",
-                  "id": "56"
-               },
-               {
-                  "atlas": "CCFv3",
-                  "name": "Prelimbic area",
-                  "acronym": "PL",
-                  "id": "972"
-               }
-            ],
+            "targeted_structure": {
+               "atlas": "CCFv3",
+               "name": "Nucleus accumbens",
+               "acronym": "ACB",
+               "id": "56"
+            },
             "injection_hemisphere": "Left",
             "procedure_type": "Nanoject injection",
             "injection_volume": [
@@ -76,6 +72,7 @@
          },
          {
             "procedure_type": "Fiber implant",
+            "protocol_id": null,
             "probes": [
                {
                   "ophys_probe": {
@@ -92,29 +89,21 @@
                      "port_index": null,
                      "additional_settings": {},
                      "notes": null,
-                     "core_diameter": 200,
+                     "core_diameter": "200",
                      "core_diameter_unit": "micrometer",
-                     "numerical_aperture": 0.37,
+                     "numerical_aperture": "0.37",
                      "ferrule_material": "Ceramic",
                      "active_length": null,
                      "total_length": null,
                      "length_unit": "millimeter",
                      "name": "Fiber_2"
                   },
-                  "targeted_structure": [
-                     {
-                        "atlas": "CCFv3",
-                        "name": "Nucleus accumbens",
-                        "acronym": "ACB",
-                        "id": "56"
-                     },
-                     {
-                        "atlas": "CCFv3",
-                        "name": "Prelimbic area",
-                        "acronym": "PL",
-                        "id": "972"
-                     }
-                  ],
+                  "targeted_structure": {
+                     "atlas": "CCFv3",
+                     "name": "Nucleus accumbens",
+                     "acronym": "ACB",
+                     "id": "56"
+                  },
                   "stereotactic_coordinate_ap": "-0.85",
                   "stereotactic_coordinate_ml": "-5.2",
                   "stereotactic_coordinate_dv": "-2.95",
@@ -135,6 +124,7 @@
             "injection_duration": null,
             "injection_duration_unit": "minute",
             "instrument_id": null,
+            "protocol_id": null,
             "injection_coordinate_ml": "-0.5",
             "injection_coordinate_ap": "2.0",
             "injection_coordinate_depth": [
@@ -160,6 +150,7 @@
          },
          {
             "procedure_type": "Fiber implant",
+            "protocol_id": null,
             "probes": [
                {
                   "ophys_probe": {
@@ -176,9 +167,9 @@
                      "port_index": null,
                      "additional_settings": {},
                      "notes": null,
-                     "core_diameter": 200,
+                     "core_diameter": "200",
                      "core_diameter_unit": "micrometer",
-                     "numerical_aperture": 0.37,
+                     "numerical_aperture": "0.37",
                      "ferrule_material": "Ceramic",
                      "active_length": null,
                      "total_length": "2.5",
@@ -211,6 +202,7 @@
             "injection_duration": null,
             "injection_duration_unit": "minute",
             "instrument_id": null,
+            "protocol_id": null,
             "injection_coordinate_ml": "-2.2",
             "injection_coordinate_ap": "-6.1",
             "injection_coordinate_depth": [
@@ -236,6 +228,7 @@
          },
          {
             "procedure_type": "Fiber implant",
+            "protocol_id": null,
             "probes": [
                {
                   "ophys_probe": {
@@ -252,9 +245,9 @@
                      "port_index": null,
                      "additional_settings": {},
                      "notes": null,
-                     "core_diameter": 200,
+                     "core_diameter": "200",
                      "core_diameter_unit": "micrometer",
-                     "numerical_aperture": 0.37,
+                     "numerical_aperture": "0.37",
                      "ferrule_material": "Ceramic",
                      "active_length": null,
                      "total_length": null,
@@ -287,6 +280,7 @@
             "injection_duration": null,
             "injection_duration_unit": "minute",
             "instrument_id": null,
+            "protocol_id": null,
             "injection_coordinate_ml": "-2.5",
             "injection_coordinate_ap": "1.0",
             "injection_coordinate_depth": [
@@ -298,7 +292,7 @@
             "bregma_to_lambda_unit": "millimeter",
             "injection_angle": "0.0",
             "injection_angle_unit": "degrees",
-            "targeted_structure": [],
+            "targeted_structure": null,
             "injection_hemisphere": "Right",
             "procedure_type": "Iontophoresis injection",
             "injection_current": "5",
@@ -307,6 +301,7 @@
          },
          {
             "procedure_type": "Fiber implant",
+            "protocol_id": null,
             "probes": [
                {
                   "ophys_probe": {
@@ -323,16 +318,16 @@
                      "port_index": null,
                      "additional_settings": {},
                      "notes": null,
-                     "core_diameter": 200,
+                     "core_diameter": "200",
                      "core_diameter_unit": "micrometer",
-                     "numerical_aperture": 0.37,
+                     "numerical_aperture": "0.37",
                      "ferrule_material": "Ceramic",
                      "active_length": null,
                      "total_length": null,
                      "length_unit": "millimeter",
                      "name": "Fiber_1"
                   },
-                  "targeted_structure": [],
+                  "targeted_structure": null,
                   "stereotactic_coordinate_ap": "1.0",
                   "stereotactic_coordinate_ml": "-2.5",
                   "stereotactic_coordinate_dv": "-1.8",
@@ -351,6 +346,7 @@
    },
    {
       "procedure_type": "Surgery",
+      "protocol_id": null,
       "start_date": null,
       "experimenter_full_name": "NSB",
       "iacuc_protocol": "2103",
@@ -367,6 +363,7 @@
             "injection_duration": null,
             "injection_duration_unit": "minute",
             "instrument_id": null,
+            "protocol_id": null,
             "injection_coordinate_ml": "2.5",
             "injection_coordinate_ap": "-3.0",
             "injection_coordinate_depth": [
@@ -393,6 +390,7 @@
          },
          {
             "procedure_type": "Fiber implant",
+            "protocol_id": null,
             "probes": [
                {
                   "ophys_probe": {
@@ -404,7 +402,9 @@
                      "port_index": null,
                      "additional_settings": {},
                      "notes": null,
+                     "core_diameter": null,
                      "core_diameter_unit": "micrometer",
+                     "numerical_aperture": null,
                      "ferrule_material": null,
                      "active_length": null,
                      "total_length": "4.0",
@@ -437,6 +437,7 @@
             "injection_duration": null,
             "injection_duration_unit": "minute",
             "instrument_id": null,
+            "protocol_id": null,
             "injection_coordinate_ml": "1.8",
             "injection_coordinate_ap": "-2.1",
             "injection_coordinate_depth": [
@@ -462,6 +463,7 @@
          },
          {
             "procedure_type": "Fiber implant",
+            "protocol_id": null,
             "probes": [
                {
                   "ophys_probe": {
@@ -473,7 +475,9 @@
                      "port_index": null,
                      "additional_settings": {},
                      "notes": null,
+                     "core_diameter": null,
                      "core_diameter_unit": "micrometer",
+                     "numerical_aperture": null,
                      "ferrule_material": null,
                      "active_length": null,
                      "total_length": "3.5",

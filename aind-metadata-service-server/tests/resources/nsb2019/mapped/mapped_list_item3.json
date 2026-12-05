@@ -7,6 +7,7 @@
     "animal_weight_post": null,
     "anaesthesia": {
       "type": "isoflurane",
+      "duration": null,
       "level": null,
       "duration_unit": "minute"
     },
@@ -18,6 +19,7 @@
         "well_part_number": null,
         "well_type": null,
         "procedure_type": "Headframe",
+        "protocol_id": null,
         "headframe_material": null
       },
       {
@@ -85,11 +87,13 @@
             }
           }
         ],
-        "procedure_type": "Fiber implant"
+        "procedure_type": "Fiber implant",
+        "protocol_id": null
       }
     ],
     "notes": null,
     "procedure_type": "Surgery",
+    "protocol_id": null,
     "weight_unit": "gram"
   },
   {
@@ -111,6 +115,7 @@
         "recovery_time": null,
         "injection_duration": "5",
         "instrument_id": null,
+        "protocol_id": null,
         "injection_coordinate_ml": "-3.3",
         "injection_coordinate_ap": "-1.6",
         "injection_coordinate_depth": [],
@@ -131,6 +136,7 @@
     ],
     "notes": null,
     "procedure_type": "Surgery",
+    "protocol_id": null,
     "weight_unit": "gram"
   }
 ]
