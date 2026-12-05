@@ -35,20 +35,12 @@
             "bregma_to_lambda_unit": "millimeter",
             "injection_angle": "0.0",
             "injection_angle_unit": "degrees",
-            "targeted_structure": [
-               {
-                  "atlas": "CCFv3",
-                  "name": "Nucleus accumbens",
-                  "acronym": "ACB",
-                  "id": "56"
-               },
-               {
-                  "atlas": "CCFv3",
-                  "name": "Prelimbic area",
-                  "acronym": "PL",
-                  "id": "972"
-               }
-            ],
+            "targeted_structure": {
+               "atlas": "CCFv3",
+               "name": "Nucleus accumbens",
+               "acronym": "ACB",
+               "id": "56"
+            },
             "injection_hemisphere": "Left",
             "procedure_type": "Nanoject injection",
             "injection_volume": [
@@ -84,20 +76,12 @@
                      "length_unit": "millimeter",
                      "name": "Fiber_1"
                   },
-                  "targeted_structure": [
-                     {
-                        "atlas": "CCFv3",
-                        "name": "Nucleus accumbens",
-                        "acronym": "ACB",
-                        "id": "56"
-                     },
-                     {
-                        "atlas": "CCFv3",
-                        "name": "Prelimbic area",
-                        "acronym": "PL",
-                        "id": "972"
-                     }
-                  ],
+                  "targeted_structure": {
+                     "atlas": "CCFv3",
+                     "name": "Nucleus accumbens",
+                     "acronym": "ACB",
+                     "id": "56"
+                  },
                   "stereotactic_coordinate_ap": "-0.85",
                   "stereotactic_coordinate_ml": "-5.2",
                   "stereotactic_coordinate_dv": "-2.95",

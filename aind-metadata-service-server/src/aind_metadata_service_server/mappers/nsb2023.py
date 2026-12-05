@@ -390,6 +390,14 @@ class MappedNSBList:
         else:
             return None
 
+    @staticmethod
+    def _first_target(
+        burr_hole_info: "BurrHoleInfo",
+    ) -> Optional[CCFStructure]:
+        """Returns the first intended structure, or None if there is none."""
+        targets = burr_hole_info.intended_ccf_target
+        return targets[0] if targets else None
+
     @property
     def aind_age_at_injection(self) -> Optional[Decimal]:
         """Maps age_at_injection to aind model."""
@@ -4629,14 +4637,7 @@ class MappedNSBList:
                             CoordinateReferenceLocation.BREGMA
                         ),
                         injection_materials=injection_materials,
-                        targeted_structure=(
-                            burr_hole_info.intended_ccf_target[0]
-                            if isinstance(
-                                burr_hole_info.intended_ccf_target, list
-                            )
-                            and len(burr_hole_info.intended_ccf_target) == 1
-                            else burr_hole_info.intended_ccf_target
-                        ),
+                        targeted_structure=self._first_target(burr_hole_info),
                     )
                 elif burr_hole_info.inj_type == InjectionType.NANOJECT:
                     injection_proc = validate_or_construct(
@@ -4657,14 +4658,7 @@ class MappedNSBList:
                             CoordinateReferenceLocation.BREGMA
                         ),
                         injection_materials=injection_materials,
-                        targeted_structure=(
-                            burr_hole_info.intended_ccf_target[0]
-                            if isinstance(
-                                burr_hole_info.intended_ccf_target, list
-                            )
-                            and len(burr_hole_info.intended_ccf_target) == 1
-                            else burr_hole_info.intended_ccf_target
-                        ),
+                        targeted_structure=self._first_target(burr_hole_info),
                     )
                 else:
                     injection_proc = validate_or_construct(
@@ -4684,14 +4678,7 @@ class MappedNSBList:
                             CoordinateReferenceLocation.BREGMA
                         ),
                         injection_materials=injection_materials,
-                        targeted_structure=(
-                            burr_hole_info.intended_ccf_target[0]
-                            if isinstance(
-                                burr_hole_info.intended_ccf_target, list
-                            )
-                            and len(burr_hole_info.intended_ccf_target) == 1
-                            else burr_hole_info.intended_ccf_target
-                        ),
+                        targeted_structure=self._first_target(burr_hole_info),
                     )
                 if burr_hole_info.during == During.INITIAL:
                     initial_anaesthesia = validate_or_construct(
@@ -4729,12 +4716,7 @@ class MappedNSBList:
                 ophys_probe = validate_or_construct(
                     OphysProbe,
                     ophys_probe=fiber_probe,
-                    targeted_structure=(
-                        burr_hole_info.intended_ccf_target[0]
-                        if isinstance(burr_hole_info.intended_ccf_target, list)
-                        and len(burr_hole_info.intended_ccf_target) == 1
-                        else burr_hole_info.intended_ccf_target
-                    ),
+                    targeted_structure=self._first_target(burr_hole_info),
                     stereotactic_coordinate_ml=burr_hole_info.coordinate_ml,
                     stereotactic_coordinate_ap=burr_hole_info.coordinate_ap,
                     stereotactic_coordinate_dv=(
