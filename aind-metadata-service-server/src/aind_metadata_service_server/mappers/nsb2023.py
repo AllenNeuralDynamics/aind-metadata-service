@@ -4276,8 +4276,8 @@ class MappedNSBList:
             return validate_or_construct(
                 FiberProbe,
                 manufacturer=Organization.NEUROPHOTOMETRICS,
-                core_diameter=200,
-                numerical_aperture=0.37,
+                core_diameter=Decimal("200"),
+                numerical_aperture=Decimal("0.37"),
                 ferrule_material=FerruleMaterial.CERAMIC,
                 total_length=burr_info.fiber_implant_length,
             )

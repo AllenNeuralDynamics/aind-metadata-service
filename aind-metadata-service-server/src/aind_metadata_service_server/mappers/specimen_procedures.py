@@ -87,7 +87,7 @@ class SpecimenProcedureMapper:
             SpecimenProcedure,
             specimen_id=data.specimen_id,
             procedure_type=procedure_type,
-            protocol_id=data.protocol_id,
+            protocol_id=self._protocol_ids(data),
             procedure_name=(
                 data.protocol_name
                 if getattr(data, "protocol_name", None)
@@ -134,7 +134,7 @@ class SpecimenProcedureMapper:
                     SpecimenProcedure,
                     specimen_id=data.specimen_id,
                     procedure_type=SpecimenProcedureType.IMMUNOLABELING,
-                    protocol_id=data.protocol_id,
+                    protocol_id=self._protocol_ids(data),
                     procedure_name=(
                         data.protocol_name
                         if getattr(data, "protocol_name", None)
@@ -145,7 +145,7 @@ class SpecimenProcedureMapper:
                     ),
                     end_date=wash.end_time.date() if wash.end_time else None,
                     experimenter_full_name=wash.modified_by,
-                    antibodies=self._map_antibody(wash),
+                    antibodies=self._map_antibodies(wash),
                 )
             )
         return immunolabeling_procedures
@@ -162,3 +162,13 @@ class SpecimenProcedureMapper:
         return validate_or_construct(
             Antibody, immunolabel_class=label, mass=None
         )
+
+    def _map_antibodies(self, wash) -> list:
+        """Wraps the mapped antibody in a list for the schema."""
+        antibody = self._map_antibody(wash)
+        return [antibody] if antibody is not None else []
+
+    @staticmethod
+    def _protocol_ids(data) -> Optional[list]:
+        """Wraps the protocol id in a list for the schema."""
+        return [data.protocol_id] if data.protocol_id else None
