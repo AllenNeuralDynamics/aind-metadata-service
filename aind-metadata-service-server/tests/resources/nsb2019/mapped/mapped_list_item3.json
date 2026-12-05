@@ -33,7 +33,25 @@
             "stereotactic_coordinate_unit": "millimeter",
             "bregma_to_lambda_unit": "millimeter",
             "angle_unit": "degrees",
-            "notes": null
+            "notes": null,
+            "ophys_probe": {
+              "device_type": "Fiber optic probe",
+              "name": "Probe A",
+              "serial_number": null,
+              "manufacturer": null,
+              "model": null,
+              "path_to_cad": null,
+              "port_index": null,
+              "additional_settings": {},
+              "notes": null,
+              "core_diameter": null,
+              "core_diameter_unit": "micrometer",
+              "numerical_aperture": null,
+              "ferrule_material": null,
+              "active_length": null,
+              "total_length": null,
+              "length_unit": "millimeter"
+            }
           },
           {
             "targeted_structure": null,
@@ -46,7 +64,25 @@
             "stereotactic_coordinate_unit": "millimeter",
             "bregma_to_lambda_unit": "millimeter",
             "angle_unit": "degrees",
-            "notes": null
+            "notes": null,
+            "ophys_probe": {
+              "device_type": "Fiber optic probe",
+              "name": "Probe B",
+              "serial_number": null,
+              "manufacturer": null,
+              "model": null,
+              "path_to_cad": null,
+              "port_index": null,
+              "additional_settings": {},
+              "notes": null,
+              "core_diameter": null,
+              "core_diameter_unit": "micrometer",
+              "numerical_aperture": null,
+              "ferrule_material": null,
+              "active_length": null,
+              "total_length": null,
+              "length_unit": "millimeter"
+            }
           }
         ],
         "procedure_type": "Fiber implant"

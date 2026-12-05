@@ -2442,7 +2442,6 @@ class MappedLASList:
                 experimenter_full_name=name,
                 iacuc_protocol=self.aind_protocol,
                 start_date=self.aind_n_start_date,
-                end_date=self.aind_n_end_date,
                 procedures=procedures,
             )
         else:
