@@ -21,6 +21,8 @@ from aind_tars_service_async_client import (
 )
 from fastapi.testclient import TestClient
 
+from tests.conftest import suppress_pydantic_serialization_warnings
+
 TEST_DIR = Path(__file__).parent / ".."
 EXAMPLE_NSB2019_JSON = (
     TEST_DIR / "resources" / "nsb2019" / "raw" / "list_item1.json"
@@ -109,7 +111,8 @@ class TestRoute:
             HistologyModel.model_validate(r) for r in contents_histology
         ]
 
-        response = client.get("/procedures/000000")
+        with suppress_pydantic_serialization_warnings():
+            response = client.get("/procedures/000000")
         assert response.status_code == 406
         mock_get_histology.assert_awaited_once_with(
             subject_id="000000", _request_timeout=30
@@ -210,7 +213,8 @@ class TestRoute:
             HistologyModel.model_validate(r) for r in contents_histology
         ]
 
-        response = client.get("/procedures/000000")
+        with suppress_pydantic_serialization_warnings():
+            response = client.get("/procedures/000000")
         assert response.status_code == 406
         assert mock_get_protocols.await_count > 0
         assert mock_get_viral_prep_lots.await_count > 0
