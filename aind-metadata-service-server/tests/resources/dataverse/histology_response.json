@@ -14,7 +14,7 @@
         "end_time": "2025-02-04T23:00:00Z",
         "modified_by": "PersonM",
         "reagents": [
-          {"name": "34860-1L-R", "source": null, "lot_number": "SHBR4455"}
+          {"name": "34860-1L-R", "source": "Sigma-Aldrich", "lot_number": "SHBR4455"}
         ]
       },
       {
@@ -24,8 +24,8 @@
         "end_time": "2025-02-05T18:50:00Z",
         "modified_by": "PersonM",
         "reagents": [
-          {"name": "270997-1L", "source": null, "lot_number": "SHBQ9167"},
-          {"name": "34860-1L-R", "source": null, "lot_number": "SHBR4455"}
+          {"name": "270997-1L", "source": "Sigma-Aldrich", "lot_number": "SHBQ9167"},
+          {"name": "34860-1L-R", "source": "Sigma-Aldrich", "lot_number": "SHBR4455"}
         ]
       },
       {
@@ -79,7 +79,7 @@
         "end_time": "2025-02-07T19:35:00Z",
         "modified_by": "PersonM",
         "reagents": [
-          {"name": "112372-100G", "source": null, "lot_number": "stbk5149"}
+          {"name": "112372-100G", "source": "Sigma-Aldrich", "lot_number": "stbk5149"}
         ]
       }
     ]

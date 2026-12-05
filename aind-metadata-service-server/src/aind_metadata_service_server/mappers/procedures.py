@@ -564,24 +564,20 @@ class ProceduresMapper:
                             virus_strain = injection_material.name.strip()
                             viral_info = tars_mapping.get(virus_strain)
                             if viral_info:
-                                info_dict = viral_info.model_dump()
-                                info_dict.pop("stock_titer", None)
+                                # Shallow copy keeps nested models intact
+                                info_dict = {
+                                    name: getattr(viral_info, name)
+                                    for name in type(viral_info).model_fields
+                                    if name != "stock_titer"
+                                }
                                 titer = getattr(
                                     injection_material, "titer", None
                                 )
                                 if titer is not None:
                                     info_dict["titer"] = titer
-                                try:
-                                    new_material = (
-                                        ViralMaterial.model_validate(info_dict)
-                                    )
-                                except ValidationError:
-                                    # Keep partial TARS data if invalid
-                                    new_material = (
-                                        ViralMaterial.model_construct(
-                                            **info_dict
-                                        )
-                                    )
+                                new_material = validate_or_construct(
+                                    ViralMaterial, **info_dict
+                                )
                                 procedure.injection_materials[idx] = (
                                     new_material
                                 )
