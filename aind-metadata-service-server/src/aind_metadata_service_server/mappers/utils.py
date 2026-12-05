@@ -13,4 +13,10 @@ def validate_or_construct(model_cls: Type[T], **kwargs) -> T:
         return model_cls.model_validate(kwargs)
     except (ValidationError, AttributeError, KeyError):
         # Schema validators can raise non-pydantic errors on partial data
-        return model_cls.model_construct(**kwargs)
+        # Set missing required fields to None so serialization is complete
+        missing = {
+            name: None
+            for name, field in model_cls.model_fields.items()
+            if field.is_required() and name not in kwargs
+        }
+        return model_cls.model_construct(**missing, **kwargs)

@@ -23,10 +23,10 @@ class TestValidateOrConstruct(unittest.TestCase):
         self.assertEqual(model.count, 1)
 
     def test_invalid_falls_back(self):
-        """Invalid data is constructed without validation."""
+        """Invalid data is constructed; missing required fields are None."""
         model = validate_or_construct(_Model, count="x")
         self.assertEqual(model.count, "x")
-        self.assertFalse(hasattr(model, "name"))
+        self.assertIsNone(model.name)
 
 
 if __name__ == "__main__":

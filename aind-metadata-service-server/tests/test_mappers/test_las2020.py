@@ -129,16 +129,22 @@ class TestLASParsers(TestCase):
 
         expected_heparin = NonViralMaterial.model_construct(
             name="Heparin",
+            source=None,
+            lot_number=None,
             concentration=Decimal("1000"),
             concentration_unit="u/ml",
         )
         expected_dox = NonViralMaterial.model_construct(
             name="Dox",
+            source=None,
+            lot_number=None,
             concentration=Decimal("200"),
             concentration_unit="mg/kg",
         )
         expected_evans_blue = NonViralMaterial.model_construct(
             name="2% Evans blue",
+            source=None,
+            lot_number=None,
         )
         self.assertIsNone(parsed_data[0])
         self.assertEqual(parsed_data[1], expected_heparin)

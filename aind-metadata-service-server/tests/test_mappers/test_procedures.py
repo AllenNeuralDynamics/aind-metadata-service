@@ -194,6 +194,7 @@ class TestProcedures(unittest.TestCase):
         )
         expected_subject_procedures = [
             Surgery.model_construct(
+                protocol_id=None,
                 start_date=date(2022, 10, 11),
                 experimenter_full_name="28803",
                 iacuc_protocol="2002",
@@ -201,12 +202,14 @@ class TestProcedures(unittest.TestCase):
                 animal_weight_post=None,
                 anaesthesia=None,
                 notes=None,
-                # Perfusion missing protocol_id
                 procedures=[
-                    Perfusion.model_construct(output_specimen_ids={"115977"})
+                    Perfusion.model_construct(
+                        protocol_id=None, output_specimen_ids={"115977"}
+                    )
                 ],
             ),
             Surgery.model_construct(
+                protocol_id=None,
                 start_date=date(2022, 5, 11),
                 experimenter_full_name="28803",
                 iacuc_protocol="2002",
@@ -214,10 +217,12 @@ class TestProcedures(unittest.TestCase):
                 animal_weight_post=None,
                 anaesthesia=None,
                 notes=None,
-                # Missing injection_volume and injection_eye
                 procedures=[
                     RetroOrbitalInjection.model_construct(
-                        injection_volume=None, injection_eye=None
+                        injection_materials=None,
+                        protocol_id=None,
+                        injection_volume=None,
+                        injection_eye=None,
                     )
                 ],
             ),
