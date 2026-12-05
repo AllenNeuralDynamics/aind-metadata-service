@@ -28,6 +28,8 @@ dependencies = [
     'pydantic>=2.0',
     'pydantic-settings>=2.0',
     'fastapi[standard]>=0.114.0',
+    # Temporary: fastapi breaks with opentelemetry-api 1.46 (get_logger)
+    'opentelemetry-api<1.46',
     'python-json-logger',
     'PyYAML'
 ]

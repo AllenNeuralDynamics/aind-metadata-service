@@ -1584,7 +1584,7 @@ class MappedNSBList:
             )
             ophys_probes.append(
                 OphysProbe.model_construct(
-                    fiber_probe=fiber_probe,
+                    ophys_probe=fiber_probe,
                     targeted_structure=None,
                     stereotactic_coordinate_ap=self.aind_virus_a_p,
                     stereotactic_coordinate_ml=self.aind_virus_m_l,
@@ -1605,7 +1605,7 @@ class MappedNSBList:
             )
             ophys_probes.append(
                 OphysProbe.model_construct(
-                    fiber_probe=fiber_probe,
+                    ophys_probe=fiber_probe,
                     targeted_structure=None,
                     stereotactic_coordinate_ap=self.aind_ap2nd_inj,
                     stereotactic_coordinate_ml=self.aind_ml2nd_inj,
