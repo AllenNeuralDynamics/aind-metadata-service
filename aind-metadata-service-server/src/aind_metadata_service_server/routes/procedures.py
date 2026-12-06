@@ -138,7 +138,8 @@ async def get_procedures(
 
     async def get_tars_mapping() -> dict:
         """Fetch injection materials from TARS for the mapped procedures."""
-        viruses = mapper.get_virus_strains(procedures)
+        # Injections can share a lot, so look up each lot only once
+        viruses = list(dict.fromkeys(mapper.get_virus_strains(procedures)))
         prep_lot_responses = await gather(
             *[
                 tars_api_instance.get_viral_prep_lots(
@@ -165,18 +166,19 @@ async def get_procedures(
             for tars_mapper in tars_mappers
             if tars_mapper.virus_id
         ]
+        # Prep lots can share a virus, so look up each virus only once
+        virus_ids = list(dict.fromkeys(m.virus_id for m in mappers_with_virus))
         virus_responses = await gather(
             *[
                 tars_api_instance.get_viruses(
-                    name=tars_mapper.virus_id, _request_timeout=10
+                    name=virus_id, _request_timeout=10
                 )
-                for tars_mapper in mappers_with_virus
+                for virus_id in virus_ids
             ]
         )
-        for tars_mapper, virus_response in zip(
-            mappers_with_virus, virus_responses
-        ):
-            tars_mapper.virus_data = virus_response
+        virus_data_by_id = dict(zip(virus_ids, virus_responses))
+        for tars_mapper in mappers_with_virus:
+            tars_mapper.virus_data = virus_data_by_id[tars_mapper.virus_id]
         tars_mapping = {}
         for virus_strain, tars_mappers in tars_mappers_by_strain:
             for tars_mapper in tars_mappers:
