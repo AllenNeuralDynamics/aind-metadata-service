@@ -92,7 +92,10 @@ class TestRoute:
         mock_get_viral_prep_lots.return_value = []
         mock_get_viruses.return_value = []
 
-        response = client.get("api/v2/procedures/000000")
+        with pytest.warns(
+            DeprecationWarning, match="use global_coordinate_system"
+        ):
+            response = client.get("api/v2/procedures/000000")
         assert response.status_code == 200
 
         mock_labtracks.assert_called_once()
@@ -150,7 +153,10 @@ class TestRoute:
         mock_get_water_restriction.return_value = []
         mock_get_protocols.return_value = []
 
-        response = client.get("api/v2/procedures/744742")
+        with pytest.warns(
+            DeprecationWarning, match="use global_coordinate_system"
+        ):
+            response = client.get("api/v2/procedures/744742")
         assert response.status_code == 200
         mock_get_histology.assert_awaited_once_with(
             subject_id="744742", _request_timeout=30
@@ -404,7 +410,13 @@ class TestRoute:
         mock_get_water_restriction.return_value = []
         mock_get_histology.return_value = []
 
-        response = client.get("api/v2/procedures/000000")
+        with (
+            pytest.warns(DeprecationWarning, match="DEPTH axis"),
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+        ):
+            response = client.get("api/v2/procedures/000000")
         assert response.status_code == 200
         assert mock_get_viral_prep_lots.call_count == 1
         mock_get_viral_prep_lots.assert_called_with(
@@ -482,7 +494,13 @@ class TestRoute:
         mock_get_water_restriction.return_value = []
         mock_get_histology.return_value = []
 
-        response = client.get("api/v2/procedures/000000")
+        with (
+            pytest.warns(DeprecationWarning, match="DEPTH axis"),
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+        ):
+            response = client.get("api/v2/procedures/000000")
         injection_materials = [
             material
             for subject_procedure in response.json()["subject_procedures"]
@@ -576,7 +594,13 @@ class TestRoute:
         mock_get_water_restriction.return_value = []
         mock_get_histology.return_value = []
 
-        response = client.get("api/v2/procedures/000000")
+        with (
+            pytest.warns(DeprecationWarning, match="DEPTH axis"),
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+        ):
+            response = client.get("api/v2/procedures/000000")
         mock_get_viral_prep_lots.assert_awaited_once_with(
             lot="230929-12", _request_timeout=10
         )
@@ -681,7 +705,13 @@ class TestRoute:
         mock_get_water_restriction.return_value = []
         mock_get_histology.return_value = []
 
-        response = client.get("api/v2/procedures/000000")
+        with (
+            pytest.warns(DeprecationWarning, match="DEPTH axis"),
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+        ):
+            response = client.get("api/v2/procedures/000000")
         assert response.status_code in (200, 400)
         assert mock_get_protocols.await_count > 0
         assert mock_get_viral_prep_lots.await_count > 0

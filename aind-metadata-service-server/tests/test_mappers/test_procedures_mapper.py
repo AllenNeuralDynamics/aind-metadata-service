@@ -291,7 +291,12 @@ class TestProceduresMapper(unittest.TestCase):
             labtracks_tasks=self.labtracks_tasks,
             las_2020=[],
         )
-        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
+        with (
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             expected_subject_procedures = [
                 Surgery.model_construct(
                     start_date=date(2022, 10, 11),
@@ -341,7 +346,13 @@ class TestProceduresMapper(unittest.TestCase):
             dataverse_water_restriction=self.dataverse_water_restriction,
             dataverse_histology=self.dataverse_histology,
         )
-        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
+        with (
+            pytest.warns(DeprecationWarning, match="DEPTH axis"),
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             procedures = mapper.map_responses_to_aind_procedures("115977")
 
             self.assertIsInstance(procedures, Procedures)
@@ -365,7 +376,10 @@ class TestProceduresMapper(unittest.TestCase):
         mapper = ProceduresMapper(
             smartsheet_exaspim=self.smartsheet_exaspim[0],
         )
-        procedures = mapper.map_responses_to_aind_procedures("115977")
+        with pytest.warns(
+            DeprecationWarning, match="use global_coordinate_system"
+        ):
+            procedures = mapper.map_responses_to_aind_procedures("115977")
 
         self.assertIsInstance(procedures, Procedures)
         self.assertEqual(procedures.subject_id, "115977")
@@ -386,7 +400,12 @@ class TestProceduresMapper(unittest.TestCase):
 
     def test_get_virus_strains(self):
         """Tests that virus strains are retrieved as expected"""
-        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
+        with (
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             procedures1 = Procedures(
                 subject_id="000000",
                 subject_procedures=[
@@ -481,7 +500,12 @@ class TestProceduresMapper(unittest.TestCase):
         }
 
         mapper = ProceduresMapper()
-        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
+        with (
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             procedures = Procedures(
                 subject_id="12345",
                 subject_procedures=[
@@ -518,7 +542,12 @@ class TestProceduresMapper(unittest.TestCase):
             name=None, stock_titer=413000000000
         )
         mapper = ProceduresMapper()
-        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
+        with (
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             procedures = Procedures(
                 subject_id="12345",
                 subject_procedures=[
@@ -562,7 +591,12 @@ class TestProceduresMapper(unittest.TestCase):
         )
         tars_mapping = {"12345": tars_material}
         mapper = ProceduresMapper()
-        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
+        with (
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             procedures = Procedures(
                 subject_id="12345",
                 subject_procedures=[
@@ -669,7 +703,12 @@ class TestProceduresMapper(unittest.TestCase):
 
     def test_get_protocols_list_missing_procedures(self):
         """Tests protocols list when Surgery has no procedures attribute"""
-        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
+        with (
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             surgery = Surgery.model_construct()
             procedures = Procedures(
                 subject_id="000000", subject_procedures=[surgery]
@@ -689,7 +728,10 @@ class TestProceduresMapper(unittest.TestCase):
             nsb_2023=[],
             nsb_present=[],
         )
-        procedures = mapper.map_responses_to_aind_procedures(subject_id=None)
+        with pytest.warns(DeprecationWarning, match="DEPTH axis"):
+            procedures = mapper.map_responses_to_aind_procedures(
+                subject_id=None
+            )
         self.assertEqual(procedures.subject_id, None)
 
     def test_get_specimen_procedure_protocol_names_delipidation(self):

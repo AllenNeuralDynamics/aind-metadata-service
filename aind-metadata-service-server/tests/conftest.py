@@ -25,10 +25,16 @@ from orcid_service_async_client import OrcidId
 from pytest_mock import MockFixture
 from starlette.responses import JSONResponse
 
-from aind_metadata_service_server.main import app
 from aind_metadata_service_server.sessions import (
     get_aind_data_schema_v1_session,
 )
+
+# aind-data-schema warns at import about its DEPTH axes and Field extras
+with (
+    pytest.warns(DeprecationWarning, match="DEPTH axis"),
+    pytest.warns(DeprecationWarning, match="extra keyword arguments"),
+):
+    from aind_metadata_service_server.main import app
 
 RESOURCES_DIR = Path(os.path.dirname(os.path.realpath(__file__))) / "resources"
 

@@ -384,7 +384,8 @@ class TestNSB2019InjectionMapping(TestCase):
         nsb_model = NSB2019List.model_validate(test_data)
         mapper = MappedNSBList(nsb=nsb_model)
 
-        coord_sys = mapper.aind_inj1_coordinates_reference
+        with pytest.warns(DeprecationWarning, match="DEPTH axis"):
+            coord_sys = mapper.aind_inj1_coordinates_reference
         self.assertIsNotNone(coord_sys)
         self.assertEqual(coord_sys.name, "LAMBDA_ARID")
         self.assertEqual(coord_sys.origin, Origin.LAMBDA)
@@ -461,7 +462,8 @@ class TestNSB2019InjectionMapping(TestCase):
         nsb_model = NSB2019List.model_validate(test_data)
         mapper = MappedNSBList(nsb=nsb_model)
 
-        coord_sys = mapper.aind_inj2_coordinates_reference
+        with pytest.warns(DeprecationWarning, match="DEPTH axis"):
+            coord_sys = mapper.aind_inj2_coordinates_reference
         self.assertIsNotNone(coord_sys)
         self.assertEqual(coord_sys.name, "LAMBDA_ARID")
         self.assertEqual(coord_sys.origin, Origin.LAMBDA)
@@ -611,7 +613,10 @@ class TestNSB2019FiberImplantMapping(TestCase):
 
     def test_map_fiber_implant_procedures(self):
         """Test creation of ProbeImplant procedures"""
-        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
+        with (
+            pytest.warns(DeprecationWarning, match="DEPTH axis"),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             fiber_implants = self.mapper.get_fiber_implants()
             self.assertIsInstance(fiber_implants, list)
             self.assertEqual(len(fiber_implants), 2)
@@ -667,7 +672,10 @@ class TestNSB2019SurgeryIntegration(TestCase):
         }
         cls.nsb_model = NSB2019List.model_validate(cls.full_surgery_data)
         cls.mapper = MappedNSBList(nsb=cls.nsb_model)
-        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
+        with (
+            pytest.warns(DeprecationWarning, match="DEPTH axis"),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             cls.surgeries = cls.mapper.get_surgeries()
 
     def test_get_surgeries_basic_structure(self):
@@ -738,7 +746,10 @@ class TestNSB2019SurgeryIntegration(TestCase):
 
         nsb_model = NSB2019List.model_validate(test_data)
         mapper = MappedNSBList(nsb=nsb_model)
-        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
+        with (
+            pytest.warns(DeprecationWarning, match="DEPTH axis"),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             surgeries = mapper.get_surgeries()
             injection_surgery = next(
                 (
@@ -815,7 +826,10 @@ class TestNSB2019SurgeryIntegration(TestCase):
 
         nsb_model = NSB2019List.model_validate(test_data)
         mapper = MappedNSBList(nsb=nsb_model)
-        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
+        with (
+            pytest.warns(DeprecationWarning, match="DEPTH axis"),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             surgeries = mapper.get_surgeries()
             second_injection_surgery = surgeries[2]
             injection = second_injection_surgery.procedures[0]
@@ -875,7 +889,10 @@ class TestNSB2019SurgeryIntegration(TestCase):
 
         nsb_model = NSB2019List.model_validate(test_data)
         mapper = MappedNSBList(nsb=nsb_model)
-        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
+        with (
+            pytest.warns(DeprecationWarning, match="DEPTH axis"),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             surgeries = mapper.get_surgeries()
 
             self.assertEqual(len(surgeries), 3)

@@ -795,7 +795,8 @@ class TestNSB2023InjectionMapping(TestCase):
         }
         nsb_model = NSB2023List.model_validate(nsb_data)
         mapper = MappedNSBList(nsb=nsb_model)
-        surgeries = mapper.get_surgeries()
+        with pytest.warns(DeprecationWarning, match="DEPTH axis"):
+            surgeries = mapper.get_surgeries()
 
         self.assertGreater(len(surgeries), 0)
         surgery = surgeries[0]
@@ -826,7 +827,8 @@ class TestNSB2023InjectionMapping(TestCase):
         }
         nsb_model = NSB2023List.model_validate(nsb_data)
         mapper = MappedNSBList(nsb=nsb_model)
-        surgeries = mapper.get_surgeries()
+        with pytest.warns(DeprecationWarning, match="DEPTH axis"):
+            surgeries = mapper.get_surgeries()
 
         self.assertGreater(len(surgeries), 0)
         surgery = surgeries[0]
@@ -855,7 +857,8 @@ class TestNSB2023InjectionMapping(TestCase):
         }
         nsb_model = NSB2023List.model_validate(nsb_data)
         mapper = MappedNSBList(nsb=nsb_model)
-        surgeries = mapper.get_surgeries()
+        with pytest.warns(DeprecationWarning, match="DEPTH axis"):
+            surgeries = mapper.get_surgeries()
 
         self.assertGreater(len(surgeries), 0)
         surgery = surgeries[0]
@@ -985,7 +988,8 @@ class TestNSB2023InjectionMapping(TestCase):
         nsb_model = NSB2023List.model_validate(nsb_data)
         mapper = MappedNSBList(nsb=nsb_model)
 
-        surgeries = mapper.get_surgeries()
+        with pytest.warns(DeprecationWarning, match="DEPTH axis"):
+            surgeries = mapper.get_surgeries()
         self.assertGreater(len(surgeries), 0)
 
         surgery = surgeries[0]
@@ -1078,7 +1082,10 @@ class TestNSB2023FiberImplantMapping(TestCase):
         }
         nsb_model = NSB2023List.model_validate(nsb_data)
         mapper = MappedNSBList(nsb=nsb_model)
-        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
+        with (
+            pytest.warns(DeprecationWarning, match="DEPTH axis"),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             surgeries = mapper.get_surgeries()
 
             self.assertGreater(len(surgeries), 0)
@@ -1123,7 +1130,10 @@ class TestNSB2023FiberImplantMapping(TestCase):
         }
         nsb_model = NSB2023List.model_validate(nsb_data)
         mapper = MappedNSBList(nsb=nsb_model)
-        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
+        with (
+            pytest.warns(DeprecationWarning, match="DEPTH axis"),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             surgeries = mapper.get_surgeries()
 
             self.assertGreater(len(surgeries), 0)
@@ -1158,7 +1168,8 @@ class TestNSB2023FiberImplantMapping(TestCase):
         nsb_model = NSB2023List.model_validate(nsb_data)
         mapper = MappedNSBList(nsb=nsb_model)
 
-        surgeries = mapper.get_surgeries()
+        with pytest.warns(DeprecationWarning, match="DEPTH axis"):
+            surgeries = mapper.get_surgeries()
         self.assertGreater(len(surgeries), 0)
         other_surgery = next(
             (s for s in surgeries if s.start_date is None), None
@@ -1195,7 +1206,10 @@ class TestNSB2023FiberImplantMapping(TestCase):
         }
         nsb_model = NSB2023List.model_validate(nsb_data)
         mapper = MappedNSBList(nsb=nsb_model)
-        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
+        with (
+            pytest.warns(DeprecationWarning, match="DEPTH axis"),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             surgeries = mapper.get_surgeries()
 
             self.assertGreater(len(surgeries), 0)
@@ -1424,7 +1438,10 @@ class TestNSB2023SurgeryIntegration(TestCase):
         cls.fiber_followup_mapper = MappedNSBList(nsb=cls.fiber_followup_model)
 
         # Suppress warnings from setup
-        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
+        with (
+            pytest.warns(DeprecationWarning, match="DEPTH axis"),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             cls.hp_cran_surgeries = cls.hp_cran_mapper.get_surgeries()
             cls.fiber_surgeries = cls.fiber_mapper.get_surgeries()
             cls.fiber_followup_surgeries = (
@@ -1648,7 +1665,8 @@ class TestNSB2023SurgeryIntegration(TestCase):
         }
         nsb_model = NSB2023List.model_validate(nsb_data)
         mapper = MappedNSBList(nsb=nsb_model)
-        surgeries = mapper.get_surgeries()
+        with pytest.warns(DeprecationWarning, match="DEPTH axis"):
+            surgeries = mapper.get_surgeries()
 
         self.assertGreater(len(surgeries), 0)
         self.assertIsInstance(surgeries[0], Surgery)
@@ -1677,7 +1695,8 @@ class TestNSB2023SurgeryIntegration(TestCase):
         }
         nsb_model = NSB2023List.model_validate(nsb_data)
         mapper = MappedNSBList(nsb=nsb_model)
-        surgeries = mapper.get_surgeries()
+        with pytest.warns(DeprecationWarning, match="DEPTH axis"):
+            surgeries = mapper.get_surgeries()
 
         # Should have both initial and followup surgeries
         self.assertEqual(len(surgeries), 2)
@@ -1723,7 +1742,8 @@ class TestNSB2023SurgeryIntegration(TestCase):
         }
         nsb_model = NSB2023List.model_validate(nsb_data)
         mapper = MappedNSBList(nsb=nsb_model)
-        surgeries = mapper.get_surgeries()
+        with pytest.warns(DeprecationWarning, match="DEPTH axis"):
+            surgeries = mapper.get_surgeries()
 
         self.assertGreater(len(surgeries), 0)
         surgery = surgeries[0]
@@ -1965,16 +1985,17 @@ class TestNSB2023CoordinateMapping(TestCase):
 
     def test_map_burr_hole_transforms_spinal_coordinate_system(self):
         """Test burr hole transforms with spinal coordinate system"""
-        spinal_coord_sys = CoordinateSystem(
-            name="C1C2_ARD",
-            origin=Origin.BETWEEN_C1_C2,
-            axis_unit=SizeUnit.MM,
-            axes=[
-                Axis(name=AxisName.AP, direction=Direction.PA),
-                Axis(name=AxisName.ML, direction=Direction.LR),
-                Axis(name=AxisName.DEPTH, direction=Direction.UD),
-            ],
-        )
+        with pytest.warns(DeprecationWarning, match="DEPTH axis"):
+            spinal_coord_sys = CoordinateSystem(
+                name="C1C2_ARD",
+                origin=Origin.BETWEEN_C1_C2,
+                axis_unit=SizeUnit.MM,
+                axes=[
+                    Axis(name=AxisName.AP, direction=Direction.PA),
+                    Axis(name=AxisName.ML, direction=Direction.LR),
+                    Axis(name=AxisName.DEPTH, direction=Direction.UD),
+                ],
+            )
 
         transforms = MappedNSBList._map_burr_hole_transforms(
             angle=Decimal("5"),

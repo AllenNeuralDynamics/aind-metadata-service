@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest import TestCase
 from unittest import main as unittest_main
 
+import pytest
 from aind_data_schema.components.injection_procedures import (
     Injection,
     InjectionDynamics,
@@ -977,9 +978,12 @@ class TestExaspimFullIntegration(TestCase):
         subject_procs, specimen_procs = self.mapper.map_to_exaspim_procedures(
             "671477"
         )
-        procedures = self.mapper.map_to_aind_procedures(
-            "671477", specimen_procs, subject_procs
-        )
+        with pytest.warns(
+            DeprecationWarning, match="use global_coordinate_system"
+        ):
+            procedures = self.mapper.map_to_aind_procedures(
+                "671477", specimen_procs, subject_procs
+            )
 
         self.assertIsInstance(procedures, Procedures)
         self.assertEqual(procedures.subject_id, "671477")
