@@ -2,8 +2,6 @@
 
 import json
 import os
-import warnings
-from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Generator
 from unittest.mock import AsyncMock, patch
@@ -27,10 +25,16 @@ from orcid_service_async_client import OrcidId
 from pytest_mock import MockFixture
 from starlette.responses import JSONResponse
 
-from aind_metadata_service_server.main import app
 from aind_metadata_service_server.sessions import (
     get_aind_data_schema_v1_session,
 )
+
+# aind-data-schema warns at import about its DEPTH axes and Field extras
+with (
+    pytest.warns(DeprecationWarning, match="DEPTH axis"),
+    pytest.warns(DeprecationWarning, match="extra keyword arguments"),
+):
+    from aind_metadata_service_server.main import app
 
 RESOURCES_DIR = Path(os.path.dirname(os.path.realpath(__file__))) / "resources"
 
@@ -193,20 +197,6 @@ def mock_smartsheet_exaspim_info():
         "qc_sheet_info": [],
     }
     return ExaSPIMInfo.model_validate(exaspim_data)
-
-
-@contextmanager
-def suppress_pydantic_serialization_warnings():
-    """
-    Context manager to suppress expected Pydantic serialization warnings.
-    """
-    with warnings.catch_warnings():
-        warnings.filterwarnings(
-            "ignore",
-            category=UserWarning,
-            message=".*Pydantic serializer warnings.*",
-        )
-        yield
 
 
 @pytest.fixture(autouse=False)

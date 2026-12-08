@@ -92,7 +92,10 @@ class TestRoute:
         mock_get_viral_prep_lots.return_value = []
         mock_get_viruses.return_value = []
 
-        response = client.get("api/v2/procedures/000000")
+        with pytest.warns(
+            DeprecationWarning, match="use global_coordinate_system"
+        ):
+            response = client.get("api/v2/procedures/000000")
         assert response.status_code == 200
 
         mock_labtracks.assert_called_once()
@@ -150,7 +153,10 @@ class TestRoute:
         mock_get_water_restriction.return_value = []
         mock_get_protocols.return_value = []
 
-        response = client.get("api/v2/procedures/744742")
+        with pytest.warns(
+            DeprecationWarning, match="use global_coordinate_system"
+        ):
+            response = client.get("api/v2/procedures/744742")
         assert response.status_code == 200
         mock_get_histology.assert_awaited_once_with(
             subject_id="744742", _request_timeout=30
@@ -191,7 +197,6 @@ class TestRoute:
         mock_las: AsyncMock,
         mock_labtracks: AsyncMock,
         client: TestClient,
-        recwarn: pytest.WarningsRecorder,
         mock_tars_prep_lot_230929,
         mock_tars_virus_v123,
     ):
@@ -255,9 +260,15 @@ class TestRoute:
         ]
         mock_nsb_present.return_value = []
 
-        response = client.get("api/v2/procedures/000000")
+        with (
+            pytest.warns(DeprecationWarning, match="DEPTH axis"),
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
+            response = client.get("api/v2/procedures/000000")
         assert response.status_code == 400
-        assert len(recwarn) == 5
 
         mock_labtracks.assert_called_once()
         mock_las.assert_called_once()
@@ -399,7 +410,13 @@ class TestRoute:
         mock_get_water_restriction.return_value = []
         mock_get_histology.return_value = []
 
-        response = client.get("api/v2/procedures/000000")
+        with (
+            pytest.warns(DeprecationWarning, match="DEPTH axis"),
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+        ):
+            response = client.get("api/v2/procedures/000000")
         assert response.status_code == 200
         assert mock_get_viral_prep_lots.call_count == 1
         mock_get_viral_prep_lots.assert_called_with(
@@ -477,7 +494,13 @@ class TestRoute:
         mock_get_water_restriction.return_value = []
         mock_get_histology.return_value = []
 
-        response = client.get("api/v2/procedures/000000")
+        with (
+            pytest.warns(DeprecationWarning, match="DEPTH axis"),
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+        ):
+            response = client.get("api/v2/procedures/000000")
         injection_materials = [
             material
             for subject_procedure in response.json()["subject_procedures"]
@@ -571,7 +594,13 @@ class TestRoute:
         mock_get_water_restriction.return_value = []
         mock_get_histology.return_value = []
 
-        response = client.get("api/v2/procedures/000000")
+        with (
+            pytest.warns(DeprecationWarning, match="DEPTH axis"),
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+        ):
+            response = client.get("api/v2/procedures/000000")
         mock_get_viral_prep_lots.assert_awaited_once_with(
             lot="230929-12", _request_timeout=10
         )
@@ -621,6 +650,7 @@ class TestRoute:
         mock_labtracks: AsyncMock,
         client: TestClient,
         mock_tars_prep_lot_230929,
+        mock_tars_virus_v123,
     ):
         """Tests protocols lookups do not wait for tars lookups to finish.
 
@@ -645,7 +675,13 @@ class TestRoute:
         mock_get_exaspim_info.return_value = None
         mock_get_protocols.side_effect = get_protocols
         mock_get_viral_prep_lots.side_effect = get_viral_prep_lots
-        mock_get_viruses.return_value = []
+        mock_tars_virus_v123.molecules = [
+            {
+                "fullName": "pAAV-test-virus",
+                "aliases": [{"isPreferred": True, "name": "AiP123"}],
+            }
+        ]
+        mock_get_viruses.return_value = [mock_tars_virus_v123]
         mock_nsb2019.return_value = []
         mock_nsb2023.return_value = [
             NSB2023List(
@@ -669,7 +705,13 @@ class TestRoute:
         mock_get_water_restriction.return_value = []
         mock_get_histology.return_value = []
 
-        response = client.get("api/v2/procedures/000000")
+        with (
+            pytest.warns(DeprecationWarning, match="DEPTH axis"),
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+        ):
+            response = client.get("api/v2/procedures/000000")
         assert response.status_code in (200, 400)
         assert mock_get_protocols.await_count > 0
         assert mock_get_viral_prep_lots.await_count > 0
