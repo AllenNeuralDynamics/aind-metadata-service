@@ -109,7 +109,8 @@ class TestRoute:
             HistologyModel.model_validate(r) for r in contents_histology
         ]
 
-        response = client.get("/procedures/000000")
+        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
+            response = client.get("/procedures/000000")
         assert response.status_code == 406
         mock_get_histology.assert_awaited_once_with(
             subject_id="000000", _request_timeout=30
@@ -278,7 +279,8 @@ class TestRoute:
             HistologyModel.model_validate(r) for r in contents_histology
         ]
 
-        response = client.get("/procedures/000000")
+        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
+            response = client.get("/procedures/000000")
         assert response.status_code == 406
         assert mock_get_protocols.await_count > 0
         assert mock_get_viral_prep_lots.await_count > 0

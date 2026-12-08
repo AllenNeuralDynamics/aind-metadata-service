@@ -17,6 +17,10 @@ from aind_dataverse_service_async_client.models import (
     HistologyWashModel,
 )
 
+from aind_metadata_service_server.mappers.utils import (
+    validate_or_construct,
+)
+
 
 class SpecimenProcedureMapper:
     """Class to handle mapping of specimen procedure data."""
@@ -79,10 +83,11 @@ class SpecimenProcedureMapper:
         ]
         start_time = washes[0].start_time if washes else None
         end_time = self._get_last_valid_end_time(washes)
-        return SpecimenProcedure.model_construct(
+        return validate_or_construct(
+            SpecimenProcedure,
             specimen_id=data.specimen_id,
             procedure_type=procedure_type,
-            protocol_id=data.protocol_id,
+            protocol_id=self._protocol_ids(data),
             procedure_name=(
                 data.protocol_name
                 if getattr(data, "protocol_name", None)
@@ -99,7 +104,8 @@ class SpecimenProcedureMapper:
     ) -> List[Reagent]:
         """Maps reagent data from dataverse to Reagent models"""
         return [
-            Reagent.model_construct(
+            validate_or_construct(
+                Reagent,
                 name=reagent.name,
                 source=Organization.from_name(reagent.source),
                 lot_number=reagent.lot_number,
@@ -124,10 +130,11 @@ class SpecimenProcedureMapper:
         immunolabeling_procedures = []
         for wash in data.washes or []:
             immunolabeling_procedures.append(
-                SpecimenProcedure.model_construct(
+                validate_or_construct(
+                    SpecimenProcedure,
                     specimen_id=data.specimen_id,
                     procedure_type=SpecimenProcedureType.IMMUNOLABELING,
-                    protocol_id=data.protocol_id,
+                    protocol_id=self._protocol_ids(data),
                     procedure_name=(
                         data.protocol_name
                         if getattr(data, "protocol_name", None)
@@ -138,7 +145,7 @@ class SpecimenProcedureMapper:
                     ),
                     end_date=wash.end_time.date() if wash.end_time else None,
                     experimenter_full_name=wash.modified_by,
-                    antibodies=self._map_antibody(wash),
+                    antibodies=self._map_antibodies(wash),
                 )
             )
         return immunolabeling_procedures
@@ -152,4 +159,16 @@ class SpecimenProcedureMapper:
             label = ImmunolabelClass.SECONDARY
         else:
             return None
-        return Antibody.model_construct(immunolabel_class=label, mass=None)
+        return validate_or_construct(
+            Antibody, immunolabel_class=label, mass=None
+        )
+
+    def _map_antibodies(self, wash) -> list:
+        """Wraps the mapped antibody in a list for the schema."""
+        antibody = self._map_antibody(wash)
+        return [antibody] if antibody is not None else []
+
+    @staticmethod
+    def _protocol_ids(data) -> Optional[list]:
+        """Wraps the protocol id in a list for the schema."""
+        return [data.protocol_id] if data.protocol_id else None

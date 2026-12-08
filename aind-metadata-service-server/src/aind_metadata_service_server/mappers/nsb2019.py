@@ -30,6 +30,10 @@ from aind_sharepoint_service_async_client.models import (
     NSB2019SurgeryStatus,
 )
 
+from aind_metadata_service_server.mappers.utils import (
+    validate_or_construct,
+)
+
 
 @dataclass
 class HeadPostInfo:
@@ -1419,7 +1423,8 @@ class MappedNSBList:
     def get_head_frame_procedure(self) -> Headframe:
         """Get head frame procedure"""
         # Missing protocol_id
-        return Headframe.model_construct(
+        return validate_or_construct(
+            Headframe,
             headframe_type=self.aind_headpost_type.headframe_type,
             headframe_part_number=(
                 self.aind_headpost_type.headframe_part_number
@@ -1431,7 +1436,8 @@ class MappedNSBList:
     def get_craniotomy_procedure(self) -> Craniotomy:
         """Get craniotomy procedure"""
         # Missing protocol_id
-        return Craniotomy.model_construct(
+        return validate_or_construct(
+            Craniotomy,
             craniotomy_type=self.aind_craniotomy_type,
             craniotomy_hemisphere=self.aind_hp_loc,
             bregma_to_lambda_distance=self.aind_breg2_lamb,
@@ -1444,8 +1450,8 @@ class MappedNSBList:
             []
             if self.aind_inj1_virus_strain_rt is None
             else [
-                ViralMaterial.model_construct(
-                    name=self.aind_inj1_virus_strain_rt
+                validate_or_construct(
+                    ViralMaterial, name=self.aind_inj1_virus_strain_rt
                 )
             ]
         )
@@ -1454,7 +1460,8 @@ class MappedNSBList:
             injection_volume = (
                 [] if self.aind_inj1_vol is None else [self.aind_inj1_vol]
             )
-            return NanojectInjection.model_construct(
+            return validate_or_construct(
+                NanojectInjection,
                 injection_materials=injection_materials,
                 recovery_time=self.aind_first_inj_recovery,
                 injection_duration=self.aind_inj1_lenghtof_time,
@@ -1471,7 +1478,8 @@ class MappedNSBList:
                 injection_volume=injection_volume,
             )
         elif self.aind_inj1_type == InjectionType.IONTOPHORESIS:
-            return IontophoresisInjection.model_construct(
+            return validate_or_construct(
+                IontophoresisInjection,
                 injection_materials=injection_materials,
                 recovery_time=self.aind_first_inj_recovery,
                 injection_duration=self.aind_inj1_lenghtof_time,
@@ -1489,7 +1497,8 @@ class MappedNSBList:
                 alternating_current=self.aind_inj1_alternating_time,
             )
         else:
-            return BrainInjection.model_construct(
+            return validate_or_construct(
+                BrainInjection,
                 injection_materials=injection_materials,
                 recovery_time=self.aind_first_inj_recovery,
                 injection_duration=self.aind_inj1_lenghtof_time,
@@ -1510,8 +1519,8 @@ class MappedNSBList:
             []
             if self.aind_inj2_virus_strain_rt is None
             else [
-                ViralMaterial.model_construct(
-                    name=self.aind_inj2_virus_strain_rt
+                validate_or_construct(
+                    ViralMaterial, name=self.aind_inj2_virus_strain_rt
                 )
             ]
         )
@@ -1519,7 +1528,8 @@ class MappedNSBList:
             injection_volume = (
                 [] if self.aind_inj2_vol is None else [self.aind_inj2_vol]
             )
-            return NanojectInjection.model_construct(
+            return validate_or_construct(
+                NanojectInjection,
                 injection_materials=injection_materials,
                 recovery_time=self.aind_second_inj_recover,
                 injection_duration=self.aind_inj2_lenghtof_time,
@@ -1536,7 +1546,8 @@ class MappedNSBList:
                 injection_volume=injection_volume,
             )
         elif self.aind_inj2_type == InjectionType.IONTOPHORESIS:
-            return IontophoresisInjection.model_construct(
+            return validate_or_construct(
+                IontophoresisInjection,
                 injection_materials=injection_materials,
                 recovery_time=self.aind_second_inj_recover,
                 injection_duration=self.aind_inj2_lenghtof_time,
@@ -1554,7 +1565,8 @@ class MappedNSBList:
                 alternating_current=self.aind_inj2_alternating_time,
             )
         else:
-            return BrainInjection.model_construct(
+            return validate_or_construct(
+                BrainInjection,
                 injection_materials=injection_materials,
                 recovery_time=self.aind_second_inj_recover,
                 injection_duration=self.aind_inj2_lenghtof_time,
@@ -1576,14 +1588,16 @@ class MappedNSBList:
         # and targeted_structure
         ophys_probes = []
         if self.aind_fiber_implant1:
-            fiber_probe = FiberProbe.model_construct(
+            fiber_probe = validate_or_construct(
+                FiberProbe,
                 name="Probe A",
                 core_diameter=None,
                 numerical_aperture=None,
                 total_length=None,
             )
             ophys_probes.append(
-                OphysProbe.model_construct(
+                validate_or_construct(
+                    OphysProbe,
                     ophys_probe=fiber_probe,
                     targeted_structure=None,
                     stereotactic_coordinate_ap=self.aind_virus_a_p,
@@ -1597,14 +1611,16 @@ class MappedNSBList:
                 )
             )
         if self.aind_fiber_implant2:
-            fiber_probe = FiberProbe.model_construct(
+            fiber_probe = validate_or_construct(
+                FiberProbe,
                 name="Probe B",
                 core_diameter=None,
                 numerical_aperture=None,
                 total_length=None,
             )
             ophys_probes.append(
-                OphysProbe.model_construct(
+                validate_or_construct(
+                    OphysProbe,
                     ophys_probe=fiber_probe,
                     targeted_structure=None,
                     stereotactic_coordinate_ap=self.aind_ap2nd_inj,
@@ -1618,7 +1634,8 @@ class MappedNSBList:
                 )
             )
         # Missing protocol_id
-        return FiberImplant.model_construct(
+        return validate_or_construct(
+            FiberImplant,
             probes=ophys_probes,
         )
 
@@ -1688,7 +1705,8 @@ class MappedNSBList:
 
     def get_basic_surgery(self) -> Surgery:
         """Get a basic surgery if non-procedures info is available."""
-        return Surgery.model_construct(
+        return validate_or_construct(
+            Surgery,
             start_date=self.aind_date_of_surgery,
             experimenter_full_name=self.aind_experimenter_full_name,
             iacuc_protocol=self.aind_iacuc_protocol,
@@ -1748,12 +1766,14 @@ class MappedNSBList:
             start_date = self.aind_date_of_surgery
             animal_weight_prior = self.aind_weight_before_surger
             animal_weight_post = self.aind_weight_after_surgery
-            anaesthesia = Anaesthetic.model_construct(
+            anaesthesia = validate_or_construct(
+                Anaesthetic,
                 type=self.aind_anaesthetic_type,
                 level=self.aind_hp_iso_level,
             )
             workstation_id = self.aind_hp_work_station
-            surgery = Surgery.model_construct(
+            surgery = validate_or_construct(
+                Surgery,
                 start_date=start_date,
                 experimenter_full_name=experimenter_full_name,
                 iacuc_protocol=iacuc_protocol,
@@ -1771,13 +1791,15 @@ class MappedNSBList:
             start_date = self.aind_date1st_injection
             animal_weight_prior = self.aind_first_injection_weight_be
             animal_weight_post = self.aind_first_injection_weight_af
-            anaesthesia = Anaesthetic.model_construct(
+            anaesthesia = validate_or_construct(
+                Anaesthetic,
                 type=self.aind_anaesthetic_type,
                 duration=self.aind_first_injection_iso_durat,
                 level=self.aind_hp_iso_level,
             )
             workstation_id = self.aind_work_station1st_injection
-            surgery = Surgery.model_construct(
+            surgery = validate_or_construct(
+                Surgery,
                 start_date=start_date,
                 experimenter_full_name=experimenter_full_name,
                 iacuc_protocol=iacuc_protocol,
@@ -1798,13 +1820,15 @@ class MappedNSBList:
             start_date = self.aind_date2nd_injection
             animal_weight_prior = self.aind_second_injection_weight_b
             animal_weight_post = self.aind_second_injection_weight_a
-            anaesthesia = Anaesthetic.model_construct(
+            anaesthesia = validate_or_construct(
+                Anaesthetic,
                 type=self.aind_anaesthetic_type,
                 duration=self.aind_second_injection_iso_dura,
                 level=self.aind_hp_iso_level,
             )
             workstation_id = self.aind_work_station2nd_injection
-            surgery = Surgery.model_construct(
+            surgery = validate_or_construct(
+                Surgery,
                 start_date=start_date,
                 experimenter_full_name=experimenter_full_name,
                 iacuc_protocol=iacuc_protocol,

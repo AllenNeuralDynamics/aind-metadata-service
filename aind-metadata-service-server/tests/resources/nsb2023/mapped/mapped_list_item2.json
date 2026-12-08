@@ -1,6 +1,7 @@
 [
   {
     "procedure_type": "Surgery",
+    "protocol_id": null,
     "start_date": "2022-01-03",
     "experimenter_full_name": "NSB",
     "iacuc_protocol": "2103",
@@ -27,7 +28,9 @@
           },
           {
             "name": "2690587",
+            "source": null,
             "rrid": null,
+            "lot_number": null,
             "expiration_date": null,
             "material_type": "Reagent",
             "concentration": "0.5",
@@ -39,6 +42,7 @@
         "injection_duration": null,
         "injection_duration_unit": "minute",
         "instrument_id": "Ionto #1",
+        "protocol_id": null,
         "injection_coordinate_ml": "4.72",
         "injection_coordinate_ap": "-2.3",
         "injection_coordinate_depth": null,
