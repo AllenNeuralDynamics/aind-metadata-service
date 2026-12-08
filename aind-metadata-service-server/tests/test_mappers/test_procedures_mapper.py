@@ -59,7 +59,6 @@ from aind_metadata_service_server.models import (
     ProtocolInformation,
     ViralMaterialInformation,
 )
-from tests.conftest import suppress_pydantic_serialization_warnings
 
 RESOURCES_DIR = (
     Path(os.path.dirname(os.path.realpath(__file__))) / ".." / "resources"
@@ -292,7 +291,7 @@ class TestProceduresMapper(unittest.TestCase):
             labtracks_tasks=self.labtracks_tasks,
             las_2020=[],
         )
-        with suppress_pydantic_serialization_warnings():
+        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
             expected_subject_procedures = [
                 Surgery.model_construct(
                     start_date=date(2022, 10, 11),
@@ -342,7 +341,7 @@ class TestProceduresMapper(unittest.TestCase):
             dataverse_water_restriction=self.dataverse_water_restriction,
             dataverse_histology=self.dataverse_histology,
         )
-        with suppress_pydantic_serialization_warnings():
+        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
             procedures = mapper.map_responses_to_aind_procedures("115977")
 
             self.assertIsInstance(procedures, Procedures)
@@ -387,7 +386,7 @@ class TestProceduresMapper(unittest.TestCase):
 
     def test_get_virus_strains(self):
         """Tests that virus strains are retrieved as expected"""
-        with suppress_pydantic_serialization_warnings():
+        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
             procedures1 = Procedures(
                 subject_id="000000",
                 subject_procedures=[
@@ -482,7 +481,7 @@ class TestProceduresMapper(unittest.TestCase):
         }
 
         mapper = ProceduresMapper()
-        with suppress_pydantic_serialization_warnings():
+        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
             procedures = Procedures(
                 subject_id="12345",
                 subject_procedures=[
@@ -519,7 +518,7 @@ class TestProceduresMapper(unittest.TestCase):
             name=None, stock_titer=413000000000
         )
         mapper = ProceduresMapper()
-        with suppress_pydantic_serialization_warnings():
+        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
             procedures = Procedures(
                 subject_id="12345",
                 subject_procedures=[
@@ -563,7 +562,7 @@ class TestProceduresMapper(unittest.TestCase):
         )
         tars_mapping = {"12345": tars_material}
         mapper = ProceduresMapper()
-        with suppress_pydantic_serialization_warnings():
+        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
             procedures = Procedures(
                 subject_id="12345",
                 subject_procedures=[
@@ -670,7 +669,7 @@ class TestProceduresMapper(unittest.TestCase):
 
     def test_get_protocols_list_missing_procedures(self):
         """Tests protocols list when Surgery has no procedures attribute"""
-        with suppress_pydantic_serialization_warnings():
+        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
             surgery = Surgery.model_construct()
             procedures = Procedures(
                 subject_id="000000", subject_procedures=[surgery]

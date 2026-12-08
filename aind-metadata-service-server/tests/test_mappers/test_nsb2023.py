@@ -9,6 +9,7 @@ from typing import Callable, List
 from unittest import TestCase
 from unittest import main as unittest_main
 
+import pytest
 from aind_data_schema.components.coordinates import (
     Axis,
     AxisName,
@@ -51,7 +52,6 @@ from aind_metadata_service_server.mappers.nsb2023 import (
     InjectionType,
     MappedNSBList,
 )
-from tests.conftest import suppress_pydantic_serialization_warnings
 
 TEST_DIR = Path(os.path.dirname(os.path.realpath(__file__))) / ".."
 TEST_EXAMPLES = (
@@ -1078,7 +1078,7 @@ class TestNSB2023FiberImplantMapping(TestCase):
         }
         nsb_model = NSB2023List.model_validate(nsb_data)
         mapper = MappedNSBList(nsb=nsb_model)
-        with suppress_pydantic_serialization_warnings():
+        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
             surgeries = mapper.get_surgeries()
 
             self.assertGreater(len(surgeries), 0)
@@ -1123,7 +1123,7 @@ class TestNSB2023FiberImplantMapping(TestCase):
         }
         nsb_model = NSB2023List.model_validate(nsb_data)
         mapper = MappedNSBList(nsb=nsb_model)
-        with suppress_pydantic_serialization_warnings():
+        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
             surgeries = mapper.get_surgeries()
 
             self.assertGreater(len(surgeries), 0)
@@ -1195,7 +1195,7 @@ class TestNSB2023FiberImplantMapping(TestCase):
         }
         nsb_model = NSB2023List.model_validate(nsb_data)
         mapper = MappedNSBList(nsb=nsb_model)
-        with suppress_pydantic_serialization_warnings():
+        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
             surgeries = mapper.get_surgeries()
 
             self.assertGreater(len(surgeries), 0)
@@ -1420,7 +1420,7 @@ class TestNSB2023SurgeryIntegration(TestCase):
         cls.fiber_followup_mapper = MappedNSBList(nsb=cls.fiber_followup_model)
 
         # Suppress warnings from setup
-        with suppress_pydantic_serialization_warnings():
+        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
             cls.hp_cran_surgeries = cls.hp_cran_mapper.get_surgeries()
             cls.fiber_surgeries = cls.fiber_mapper.get_surgeries()
             cls.fiber_followup_surgeries = (

@@ -2,8 +2,6 @@
 
 import json
 import os
-import warnings
-from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Generator
 from unittest.mock import AsyncMock, patch
@@ -193,20 +191,6 @@ def mock_smartsheet_exaspim_info():
         "qc_sheet_info": [],
     }
     return ExaSPIMInfo.model_validate(exaspim_data)
-
-
-@contextmanager
-def suppress_pydantic_serialization_warnings():
-    """
-    Context manager to suppress expected Pydantic serialization warnings.
-    """
-    with warnings.catch_warnings():
-        warnings.filterwarnings(
-            "ignore",
-            category=UserWarning,
-            message=".*Pydantic serializer warnings.*",
-        )
-        yield
 
 
 @pytest.fixture(autouse=False)

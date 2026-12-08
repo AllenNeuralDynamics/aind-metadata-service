@@ -7,6 +7,7 @@ from typing import Callable, List
 from unittest import TestCase
 from unittest import main as unittest_main
 
+import pytest
 from aind_data_schema.components.configs import ProbeConfig
 from aind_data_schema.components.coordinates import (
     CoordinateSystemLibrary,
@@ -38,7 +39,6 @@ from aind_metadata_service_server.mappers.nsb2019 import (
     InjectionType,
     MappedNSBList,
 )
-from tests.conftest import suppress_pydantic_serialization_warnings
 
 TEST_DIR = Path(__file__).parent / ".."
 TEST_EXAMPLES = (
@@ -611,7 +611,7 @@ class TestNSB2019FiberImplantMapping(TestCase):
 
     def test_map_fiber_implant_procedures(self):
         """Test creation of ProbeImplant procedures"""
-        with suppress_pydantic_serialization_warnings():
+        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
             fiber_implants = self.mapper.get_fiber_implants()
             self.assertIsInstance(fiber_implants, list)
             self.assertEqual(len(fiber_implants), 2)
@@ -667,20 +667,19 @@ class TestNSB2019SurgeryIntegration(TestCase):
         }
         cls.nsb_model = NSB2019List.model_validate(cls.full_surgery_data)
         cls.mapper = MappedNSBList(nsb=cls.nsb_model)
-        with suppress_pydantic_serialization_warnings():
+        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
             cls.surgeries = cls.mapper.get_surgeries()
 
     def test_get_surgeries_basic_structure(self):
         """Test basic surgery creation"""
-        with suppress_pydantic_serialization_warnings():
-            self.assertIsInstance(self.surgeries, list)
-            self.assertGreater(len(self.surgeries), 0)
-            self.assertFalse(self.mapper.has_unknown_surgery)
+        self.assertIsInstance(self.surgeries, list)
+        self.assertGreater(len(self.surgeries), 0)
+        self.assertFalse(self.mapper.has_unknown_surgery)
 
-            for surgery in self.surgeries:
-                self.assertIsInstance(surgery, Surgery)
-                self.assertIsNotNone(surgery.experimenters)
-                self.assertEqual(surgery.experimenters[0], "NSB-187")
+        for surgery in self.surgeries:
+            self.assertIsInstance(surgery, Surgery)
+            self.assertIsNotNone(surgery.experimenters)
+            self.assertEqual(surgery.experimenters[0], "NSB-187")
 
     def test_has_unknown_surgery_edge_case(self):
         """Test unknown surgery detection for edge case"""
@@ -739,7 +738,7 @@ class TestNSB2019SurgeryIntegration(TestCase):
 
         nsb_model = NSB2019List.model_validate(test_data)
         mapper = MappedNSBList(nsb=nsb_model)
-        with suppress_pydantic_serialization_warnings():
+        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
             surgeries = mapper.get_surgeries()
             injection_surgery = next(
                 (
@@ -816,7 +815,7 @@ class TestNSB2019SurgeryIntegration(TestCase):
 
         nsb_model = NSB2019List.model_validate(test_data)
         mapper = MappedNSBList(nsb=nsb_model)
-        with suppress_pydantic_serialization_warnings():
+        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
             surgeries = mapper.get_surgeries()
             second_injection_surgery = surgeries[2]
             injection = second_injection_surgery.procedures[0]
@@ -876,7 +875,7 @@ class TestNSB2019SurgeryIntegration(TestCase):
 
         nsb_model = NSB2019List.model_validate(test_data)
         mapper = MappedNSBList(nsb=nsb_model)
-        with suppress_pydantic_serialization_warnings():
+        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
             surgeries = mapper.get_surgeries()
 
             self.assertEqual(len(surgeries), 3)
