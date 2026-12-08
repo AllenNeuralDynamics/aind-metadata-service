@@ -31,7 +31,7 @@ services:
     image: "ghcr.io/allenneuraldynamics/aind-sharepoint-service-server:0.3.7"
     env_file: "env/sharepoint.env"
   tars:
-    image: "ghcr.io/allenneuraldynamics/aind-tars-service-server:0.1.6"
+    image: "ghcr.io/allenneuraldynamics/aind-tars-service-server:0.1.7"
     env_file: "env/tars.env"
   dataverse:
     image: "ghcr.io/allenneuraldynamics/aind-dataverse-service-server:0.8.4"
@@ -40,7 +40,7 @@ services:
     image: "ghcr.io/allenneuraldynamics/aind-active-directory-service-server:0.1.6"
     env_file: "env/active_directory.env"
   aind_metadata_service_v1:
-    image: "ghcr.io/allenneuraldynamics/aind-metadata-service-server:1.9.9"
+    image: "ghcr.io/allenneuraldynamics/aind-metadata-service-server:1.9.11"
     depends_on:
       - labtracks
       - mgi
