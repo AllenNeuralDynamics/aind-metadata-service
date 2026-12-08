@@ -31,7 +31,7 @@ services:
     image: "ghcr.io/allenneuraldynamics/aind-sharepoint-service-server:0.3.7"
     env_file: "env/sharepoint.env"
   tars:
-    image: "ghcr.io/allenneuraldynamics/aind-tars-service-server:0.1.6"
+    image: "ghcr.io/allenneuraldynamics/aind-tars-service-server:0.1.7"
     env_file: "env/tars.env"
   dataverse:
     image: "ghcr.io/allenneuraldynamics/aind-dataverse-service-server:0.8.4"
