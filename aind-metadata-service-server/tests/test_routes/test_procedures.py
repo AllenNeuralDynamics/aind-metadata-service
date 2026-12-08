@@ -4,7 +4,7 @@ import asyncio
 import json
 from datetime import datetime
 from pathlib import Path
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aind_dataverse_service_async_client.models import HistologyModel
@@ -117,6 +117,74 @@ class TestRoute:
         assert (
             "Procedures" in response.json()["message"]
             or "procedures" in response.json()
+        )
+
+    @patch(
+        "aind_metadata_service_server.mappers.procedures.ProceduresMapper"
+        ".get_virus_strains"
+    )
+    @patch("aind_labtracks_service_async_client.DefaultApi.get_tasks")
+    @patch("aind_sharepoint_service_async_client.DefaultApi.get_nsb2019")
+    @patch("aind_sharepoint_service_async_client.DefaultApi.get_nsb2023")
+    @patch("aind_sharepoint_service_async_client.DefaultApi.get_nsb_present")
+    @patch("aind_sharepoint_service_async_client.DefaultApi.get_las2020")
+    @patch("aind_smartsheet_service_async_client.DefaultApi.get_perfusions")
+    @patch("aind_smartsheet_service_async_client.DefaultApi.get_protocols")
+    @patch("aind_tars_service_async_client.DefaultApi.get_viral_prep_lots")
+    @patch("aind_tars_service_async_client.DefaultApi.get_viruses")
+    @patch(
+        "aind_dataverse_service_async_client.DefaultApi.get_water_restriction"
+    )
+    @patch("aind_dataverse_service_async_client.DefaultApi.get_histology")
+    def test_get_procedures_looks_up_each_lot_and_virus_once(
+        self,
+        mock_get_histology: AsyncMock,
+        mock_get_water_restriction: AsyncMock,
+        mock_get_viruses: AsyncMock,
+        mock_get_viral_prep_lots: AsyncMock,
+        mock_get_protocols: AsyncMock,
+        mock_get_perfusions: AsyncMock,
+        mock_las: AsyncMock,
+        mock_nsb_present: AsyncMock,
+        mock_nsb2023: AsyncMock,
+        mock_nsb2019: AsyncMock,
+        mock_labtracks: AsyncMock,
+        mock_get_virus_strains: MagicMock,
+        client: TestClient,
+    ):
+        """Tests a lot used by two injections, and a virus shared by two
+        prep lots, are each looked up in TARS only once."""
+        mock_labtracks.return_value = []
+        with open(EXAMPLE_NSB2023_JSON) as f:
+            contents_nsb2023 = json.load(f)
+        mock_nsb2019.return_value = []
+        mock_nsb2023.return_value = [
+            NSB2023List.model_validate(contents_nsb2023)
+        ]
+        mock_nsb_present.return_value = []
+        mock_las.return_value = []
+        mock_get_perfusions.return_value = []
+        mock_get_protocols.return_value = []
+        mock_get_virus_strains.return_value = ["230929-12", "230929-12"]
+        prep_lot = PrepLotData(
+            lot="230929-12",
+            viral_prep=ViralPrep(
+                virus=VirusData(
+                    aliases=[Alias(is_preferred=True, name="v_123")]
+                )
+            ),
+        )
+        mock_get_viral_prep_lots.return_value = [prep_lot, prep_lot]
+        mock_get_viruses.return_value = []
+        mock_get_water_restriction.return_value = []
+        mock_get_histology.return_value = []
+
+        client.get("/procedures/000000")
+        mock_get_viral_prep_lots.assert_awaited_once_with(
+            lot="230929-12", _request_timeout=10
+        )
+        mock_get_viruses.assert_awaited_once_with(
+            name="v_123", _request_timeout=10
         )
 
     @patch("aind_labtracks_service_async_client.DefaultApi.get_tasks")
