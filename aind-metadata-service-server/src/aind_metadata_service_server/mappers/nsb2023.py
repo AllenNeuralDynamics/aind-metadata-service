@@ -3747,6 +3747,7 @@ class MappedNSBList:
                         other_targeted_structure=other_targets,
                         device_name=None,  # Will be assigned
                         coordinate_system=coordinate_system,
+                        local_coordinate_system=coordinate_system,
                         transform=transforms[0],
                     ),
                 )
@@ -3780,6 +3781,7 @@ class MappedNSBList:
                     procedures=initial_procedures,
                     measured_coordinates=measured_coordinates,
                     coordinate_system=initial_coord_system,
+                    global_coordinate_system=initial_coord_system,
                 )
             except (ValidationError, TypeError):
                 initial_surgery = Surgery.model_construct(
@@ -3794,6 +3796,7 @@ class MappedNSBList:
                     procedures=initial_procedures,
                     measured_coordinates=measured_coordinates,
                     coordinate_system=initial_coord_system,
+                    global_coordinate_system=initial_coord_system,
                 )
             surgeries.append(initial_surgery)
 
@@ -3815,6 +3818,7 @@ class MappedNSBList:
                     procedures=followup_procedures,
                     measured_coordinates=measured_coordinates,
                     coordinate_system=followup_coord_system,
+                    global_coordinate_system=followup_coord_system,
                 )
             except ValidationError:
                 followup_surgery = Surgery.model_construct(
@@ -3829,6 +3833,7 @@ class MappedNSBList:
                     procedures=followup_procedures,
                     measured_coordinates=measured_coordinates,
                     coordinate_system=followup_coord_system,
+                    global_coordinate_system=followup_coord_system,
                 )
             surgeries.append(followup_surgery)
 

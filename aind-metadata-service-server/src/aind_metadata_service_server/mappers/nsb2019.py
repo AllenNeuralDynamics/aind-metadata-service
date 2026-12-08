@@ -1313,6 +1313,7 @@ class MappedNSBList:
                         primary_targeted_structure=CCFv3.ROOT,
                         device_name="Probe A",
                         coordinate_system=coordinate_system,
+                        local_coordinate_system=coordinate_system,
                         transform=transform,
                     ),
                 )
@@ -1334,6 +1335,7 @@ class MappedNSBList:
                         primary_targeted_structure=CCFv3.ROOT,
                         device_name="Probe B",
                         coordinate_system=coordinate_system,
+                        local_coordinate_system=coordinate_system,
                         transform=transform,
                     ),
                 )
@@ -1409,6 +1411,7 @@ class MappedNSBList:
                     workstation_id=workstation_id,
                     procedures=procedures,
                     coordinate_system=coord,
+                    global_coordinate_system=coord,
                 )
             except ValidationError:
                 surgery = Surgery.model_construct(
@@ -1421,6 +1424,7 @@ class MappedNSBList:
                     workstation_id=workstation_id,
                     procedures=procedures,
                     coordinate_system=coord,
+                    global_coordinate_system=coord,
                 )
             surgeries.append(surgery)
 
@@ -1435,6 +1439,7 @@ class MappedNSBList:
                 b2l_dist=self.aind_breg2_lamb,
                 coordinate_system_name=injection.coordinate_system_name,
             )
+            coord = self.aind_inj1_coordinates_reference
             try:
                 anaesthesia = Anaesthetic(
                     anaesthetic_type=self.aind_anaesthetic_type,
@@ -1451,7 +1456,8 @@ class MappedNSBList:
                     workstation_id=workstation_id,
                     procedures=[injection],
                     measured_coordinates=measured_coordinates,
-                    coordinate_system=self.aind_inj1_coordinates_reference,
+                    coordinate_system=coord,
+                    global_coordinate_system=coord,
                 )
             except ValidationError:
                 anaesthesia = Anaesthetic.model_construct(
@@ -1469,7 +1475,8 @@ class MappedNSBList:
                     workstation_id=workstation_id,
                     procedures=[injection],
                     measured_coordinates=measured_coordinates,
-                    coordinate_system=self.aind_inj1_coordinates_reference,
+                    coordinate_system=coord,
+                    global_coordinate_system=coord,
                 )
             surgeries.append(surgery)
 
@@ -1487,6 +1494,7 @@ class MappedNSBList:
                 b2l_dist=self.aind_breg2_lamb,
                 coordinate_system_name=injection.coordinate_system_name,
             )
+            coord = self.aind_inj2_coordinates_reference
             try:
                 anaesthesia = Anaesthetic(
                     anaesthetic_type=self.aind_anaesthetic_type,
@@ -1503,7 +1511,8 @@ class MappedNSBList:
                     workstation_id=workstation_id,
                     procedures=[injection],
                     measured_coordinates=measured_coordinates,
-                    coordinate_system=self.aind_inj2_coordinates_reference,
+                    coordinate_system=coord,
+                    global_coordinate_system=coord,
                 )
             except ValidationError:
                 anaesthesia = Anaesthetic.model_construct(
@@ -1521,7 +1530,8 @@ class MappedNSBList:
                     workstation_id=workstation_id,
                     procedures=[injection],
                     measured_coordinates=measured_coordinates,
-                    coordinate_system=self.aind_inj2_coordinates_reference,
+                    coordinate_system=coord,
+                    global_coordinate_system=coord,
                 )
             surgeries.append(surgery)
 

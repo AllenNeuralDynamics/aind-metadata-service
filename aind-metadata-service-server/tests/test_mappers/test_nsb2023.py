@@ -595,8 +595,8 @@ class TestNSB2023CraniotomyMapping(TestCase):
 
         self.assertGreater(len(surgeries), 0)
         surgery = surgeries[0]
-        self.assertIsNotNone(surgery.coordinate_system)
-        self.assertEqual(surgery.coordinate_system.name, "LAMBDA_ARI")
+        self.assertIsNotNone(surgery.global_coordinate_system)
+        self.assertEqual(surgery.global_coordinate_system.name, "LAMBDA_ARI")
         self.assertIsNotNone(surgery.measured_coordinates)
         self.assertIn(Origin.BREGMA, surgery.measured_coordinates)
 
@@ -1205,7 +1205,7 @@ class TestNSB2023FiberImplantMapping(TestCase):
                 None,
             )
             self.assertIsNotNone(probe_implant)
-            coord_sys = probe_implant.device_config.coordinate_system
+            coord_sys = probe_implant.device_config.local_coordinate_system
             self.assertIsNotNone(coord_sys)
             self.assertEqual(coord_sys.name, "TIP_D")
             self.assertEqual(coord_sys.origin, Origin.TIP)
@@ -1221,8 +1221,10 @@ class TestNSB2023FiberImplantMapping(TestCase):
             translation = transform[0]
             self.assertIsInstance(translation, Translation)
             self.assertEqual(len(translation.translation), 3)
-            self.assertIsNotNone(surgery.coordinate_system)
-            self.assertEqual(surgery.coordinate_system.name, "BREGMA_ARD")
+            self.assertIsNotNone(surgery.global_coordinate_system)
+            self.assertEqual(
+                surgery.global_coordinate_system.name, "BREGMA_ARD"
+            )
 
 
 class TestNSB2023SpinalInjectionMapping(TestCase):
@@ -1322,8 +1324,10 @@ class TestNSB2023SpinalInjectionMapping(TestCase):
 
         self.assertGreater(len(surgeries), 0)
         surgery = surgeries[0]
-        self.assertIsNotNone(surgery.coordinate_system)
-        self.assertTrue(surgery.coordinate_system.name.startswith("C1C2"))
+        self.assertIsNotNone(surgery.global_coordinate_system)
+        self.assertTrue(
+            surgery.global_coordinate_system.name.startswith("C1C2")
+        )
 
 
 class TestNSB2023SurgeryIntegration(TestCase):

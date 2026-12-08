@@ -191,7 +191,6 @@ class TestRoute:
         mock_las: AsyncMock,
         mock_labtracks: AsyncMock,
         client: TestClient,
-        recwarn: pytest.WarningsRecorder,
         mock_tars_prep_lot_230929,
         mock_tars_virus_v123,
     ):
@@ -255,9 +254,15 @@ class TestRoute:
         ]
         mock_nsb_present.return_value = []
 
-        response = client.get("api/v2/procedures/000000")
+        with (
+            pytest.warns(DeprecationWarning, match="DEPTH axis"),
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
+            response = client.get("api/v2/procedures/000000")
         assert response.status_code == 400
-        assert len(recwarn) == 5
 
         mock_labtracks.assert_called_once()
         mock_las.assert_called_once()

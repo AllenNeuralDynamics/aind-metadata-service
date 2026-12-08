@@ -848,7 +848,7 @@ class TestNSB2019SurgeryIntegration(TestCase):
                 Origin.BREGMA, second_injection_surgery.measured_coordinates
             )
             self.assertEqual(
-                second_injection_surgery.coordinate_system,
+                second_injection_surgery.global_coordinate_system,
                 CoordinateSystemLibrary.BREGMA_ARID,
             )
             self.assertEqual(len(injection.dynamics), 1)
