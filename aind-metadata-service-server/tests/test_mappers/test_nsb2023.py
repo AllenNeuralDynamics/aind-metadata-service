@@ -42,7 +42,6 @@ from aind_sharepoint_service_async_client.models.nsb2023_list import (
 
 from aind_metadata_service_server.mappers.nsb2023 import (
     BREGMA_ARD,
-    FRONTNASAL_SUTURE_AR,
     BurrHoleInfo,
     BurrHoleProcedure,
     During,
@@ -2117,9 +2116,10 @@ class TestNSB2023ThermistorMapping(TestCase):
                 mapper = MappedNSBList(nsb=nsb_model)
                 self.assertEqual(expected, mapper.has_thermistor_implant())
 
-    def test_get_surgeries_thermistor_with_headpost(self):
+    def test_get_surgeries_thermistor(self):
         """Test thermistor implant is added to the headframe surgery"""
         surgeries = self._get_surgeries()
+        expected_surgeries = self._get_surgeries(Thermistor="No")
 
         self.assertEqual(1, len(surgeries))
         surgery = surgeries[0]
@@ -2128,91 +2128,18 @@ class TestNSB2023ThermistorMapping(TestCase):
         self.assertEqual(2, len(surgery.procedures))
         self.assertIsInstance(surgery.procedures[0], Headframe)
         self.assertEqual(self.expected_implant, surgery.procedures[1])
-        self.assertEqual(
-            FRONTNASAL_SUTURE_AR, surgery.global_coordinate_system
-        )
-        self.assertIsNone(surgery.measured_coordinates)
-
-    def test_get_surgeries_thermistor_whc_np(self):
-        """Test thermistor implant is added to a surgery with a craniotomy"""
-        surgeries = self._get_surgeries(
-            **{
-                "Procedure": "WHC NP + Thermistor Implant",
-                "CraniotomyType": "WHC NP",
-                "Craniotomy_x0020_Perform_x0020_D": "Initial Surgery",
-            }
-        )
-
-        self.assertEqual(1, len(surgeries))
-        surgery = surgeries[0]
-        self.assertIsInstance(Surgery.model_validate(surgery), Surgery)
-        self.assertEqual(
-            [Headframe, Craniotomy, Headframe, DeviceImplant],
-            [type(procedure) for procedure in surgery.procedures],
-        )
-        self.assertEqual(self.expected_implant, surgery.procedures[3])
-        self.assertEqual(
-            FRONTNASAL_SUTURE_AR, surgery.global_coordinate_system
-        )
-
-    def test_get_surgeries_thermistor_hp_inj(self):
-        """Test surgery with injection coordinates keeps coordinate system"""
-        surgeries = self._get_surgeries(
-            **{
-                "Procedure": "HP + INJ + Thermistor Implant",
-                "Burr_x0020_hole_x0020_1": "Injection",
-                "Virus_x0020_M_x002f_L": 2.0,
-                "Virus_x0020_A_x002f_P": 3.0,
-                "Virus_x0020_Hemisphere": "Right",
-                "Inj1Type": "Nanoject (Pressure)",
-                "inj1volperdepth": 500.0,
-            }
-        )
-
-        self.assertEqual(1, len(surgeries))
-        surgery = surgeries[0]
-        self.assertEqual(
-            [Headframe, BrainInjection, DeviceImplant],
-            [type(procedure) for procedure in surgery.procedures],
-        )
-        self.assertEqual(self.expected_implant, surgery.procedures[2])
-        self.assertEqual(
-            [[Translation(translation=[3.0, 2.0, 0])]],
-            surgery.procedures[1].coordinates,
-        )
-        self.assertEqual(
-            CoordinateSystemLibrary.BREGMA_ARI,
-            surgery.global_coordinate_system,
-        )
+        # Nothing else in the surgery changes
+        expected_surgeries[0].procedures.append(self.expected_implant)
+        self.assertEqual(expected_surgeries, surgeries)
 
     def test_get_surgeries_no_thermistor(self):
         """Test the procedure name alone does not add a thermistor implant"""
         surgeries = self._get_surgeries(Thermistor="No")
 
         self.assertEqual(1, len(surgeries))
-        surgery = surgeries[0]
         self.assertEqual(
-            [Headframe], [type(procedure) for procedure in surgery.procedures]
-        )
-        self.assertEqual(
-            CoordinateSystemLibrary.BREGMA_ARI,
-            surgery.global_coordinate_system,
-        )
-
-    def test_get_surgeries_thermistor_measured_coordinates(self):
-        """Test surgery with measured coordinates keeps coordinate system"""
-        surgeries = self._get_surgeries(Breg2Lamb=4.5)
-
-        self.assertEqual(1, len(surgeries))
-        surgery = surgeries[0]
-        self.assertEqual(self.expected_implant, surgery.procedures[1])
-        self.assertEqual(
-            {Origin.LAMBDA: Translation(translation=[-4.5, 0, 0])},
-            surgery.measured_coordinates,
-        )
-        self.assertEqual(
-            CoordinateSystemLibrary.BREGMA_ARI,
-            surgery.global_coordinate_system,
+            [Headframe],
+            [type(procedure) for procedure in surgeries[0].procedures],
         )
 
     def test_get_surgeries_thermistor_followup(self):
@@ -2227,9 +2154,6 @@ class TestNSB2023ThermistorMapping(TestCase):
         self.assertEqual("2026-12-21", str(surgery.start_date))
         self.assertIsInstance(surgery.procedures[0], Headframe)
         self.assertEqual(self.expected_implant, surgery.procedures[1])
-        self.assertEqual(
-            FRONTNASAL_SUTURE_AR, surgery.global_coordinate_system
-        )
 
     def test_get_surgeries_thermistor_in_other_procedures(self):
         """Test thermistor without during info goes to other_procedures"""
@@ -2242,9 +2166,6 @@ class TestNSB2023ThermistorMapping(TestCase):
         self.assertIsNone(surgery.start_date)
         self.assertIsInstance(surgery.procedures[0], Headframe)
         self.assertEqual(self.expected_implant, surgery.procedures[1])
-        self.assertEqual(
-            FRONTNASAL_SUTURE_AR, surgery.global_coordinate_system
-        )
 
 
 class TestNSB2023StringParsers(TestCase):
