@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 from aind_data_schema.core.procedures import (
     TarsVirusIdentifiers,
@@ -184,7 +184,9 @@ class TarsMapper:
         return None
 
     @staticmethod
-    def _map_stock_titer(titers: Optional[List[Titers]]) -> Optional[int]:
+    def _map_stock_titer(
+        titers: Optional[List[Titers]],
+    ) -> Optional[Union[int, float]]:
         """
         Maps titer from viral prep lot.
 
@@ -195,11 +197,12 @@ class TarsMapper:
 
         Returns
         -------
-        int | None
+        int | float | None
             Stock titer value or None
         """
         if titers and len(titers) > 0 and titers[0].result is not None:
-            return titers[0].result
+            # The client wraps int/float results in a Result model
+            return titers[0].result.actual_instance
         return None
 
     def _map_virus_information(self) -> TarsVirusInformation:

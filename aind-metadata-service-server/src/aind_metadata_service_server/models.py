@@ -1,7 +1,7 @@
 """Models and schema definitions for backend data structures"""
 
 from enum import Enum
-from typing import Literal, Optional
+from typing import Literal, Optional, Union
 
 from aind_data_schema.core.data_description import Funding
 from aind_data_schema.core.procedures import ViralMaterial
@@ -20,7 +20,7 @@ class HealthCheck(BaseModel):
 class ViralMaterialInformation(ViralMaterial):
     """Viral Material with Stock Titer."""
 
-    stock_titer: Optional[int] = Field(default=None)
+    stock_titer: Optional[Union[int, float]] = Field(default=None)
 
 
 class FundingInformation(Funding):
