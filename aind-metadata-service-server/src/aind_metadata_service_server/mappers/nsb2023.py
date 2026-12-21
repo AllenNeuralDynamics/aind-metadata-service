@@ -3852,7 +3852,7 @@ class MappedNSBList:
                 else:
                     other_procedures.append(probe_implant_proc)
 
-        # Thermistor implant goes in the surgery that holds the headframe
+        # The thermistor is implanted during the same surgery as the headframe
         if self.has_thermistor_implant():
             thermistor_implant = self._map_thermistor_implant()
             hp_during = self.aind_headpost_perform_dur
