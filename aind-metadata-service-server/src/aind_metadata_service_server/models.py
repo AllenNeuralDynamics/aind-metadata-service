@@ -1,7 +1,7 @@
 """Models and schema definitions for backend data structures"""
 
 from datetime import datetime
-from typing import Literal, Optional
+from typing import Literal, Optional, Union
 
 from aind_data_schema.components.injection_procedures import ViralMaterial
 from pydantic import BaseModel, Field, field_validator
@@ -41,7 +41,7 @@ class ProtocolInformation(BaseModel):
 class ViralMaterialInformation(ViralMaterial):
     """Viral Material with Stock Titer."""
 
-    stock_titer: Optional[int] = Field(default=None)
+    stock_titer: Optional[Union[int, float]] = Field(default=None)
 
 
 class IntendedMeasurementInformation(BaseModel):
