@@ -12,7 +12,7 @@ from aind_data_schema.components.injection_procedures import (
 )
 from aind_data_schema_models.pid_names import PIDName
 from aind_data_schema_models.registries import Registry
-from aind_tars_service_async_client import Titers
+from aind_tars_service_async_client import Result, Titers
 from aind_tars_service_async_client.models import PrepLotData, VirusData
 
 from aind_metadata_service_server.mappers.injection_materials import (
@@ -42,6 +42,8 @@ class TestInjectionMaterialsMapping(unittest.TestCase):
         with open(RESOURCES_DIR / "virus_data_example.json", "r") as f:
             virus_data_example_json = json.load(f)
 
+        for titer in prep_lot_example_json["titers"]:
+            titer["result"] = Result(titer["result"])
         prep_lot_data = PrepLotData.model_validate(prep_lot_example_json)
         virus_data = [
             VirusData.model_validate(m) for m in virus_data_example_json
@@ -104,8 +106,13 @@ class TestInjectionMaterialsMapping(unittest.TestCase):
 
     def test_map_stock_titer(self):
         """Tests _map_stock_titer"""
-        titers = [Titers(result=123), Titers(result=345)]
+        titers = [Titers(result=Result(123)), Titers(result=Result(345))]
         self.assertEqual(123, self.mapper._map_stock_titer(titers=titers))
+        float_titers = [Titers(result=Result(37830661181640.6))]
+        self.assertEqual(
+            37830661181640.6, self.mapper._map_stock_titer(float_titers)
+        )
+        self.assertIsNone(self.mapper._map_stock_titer([Titers()]))
         self.assertIsNone(self.mapper._map_stock_titer([]))
         self.assertIsNone(self.mapper._map_stock_titer(None))
 
