@@ -5,7 +5,7 @@ import os
 from copy import deepcopy
 from decimal import Decimal
 from pathlib import Path
-from typing import Callable, List
+from typing import Callable, List, Optional
 from unittest import TestCase
 from unittest import main as unittest_main
 
@@ -2106,6 +2106,21 @@ class TestNSB2023ThermistorMapping(TestCase):
         nsb_model = NSB2023List.model_validate(nsb_data)
         return MappedNSBList(nsb=nsb_model).get_surgeries()
 
+    def _assert_thermistor_surgery(
+        self, surgery: Surgery, start_date: Optional[str]
+    ):
+        """Checks a second Surgery that holds only the thermistor implant."""
+        self.assertEqual(
+            start_date, surgery.start_date and str(surgery.start_date)
+        )
+        self.assertEqual(["NSB"], surgery.experimenters)
+        self.assertEqual("2414", surgery.ethics_review_id)
+        self.assertEqual([self.expected_implant], surgery.procedures)
+        self.assertEqual(
+            FRONTNASAL_SUTURE_AR, surgery.global_coordinate_system
+        )
+        self.assertIsNone(surgery.measured_coordinates)
+
     def test_has_thermistor_implant(self):
         """Test detection of thermistor implant from the Thermistor field"""
         test_cases = [("Yes", True), ("No", False), (None, False)]
@@ -2156,7 +2171,7 @@ class TestNSB2023ThermistorMapping(TestCase):
         )
 
     def test_get_surgeries_thermistor_hp_inj(self):
-        """Test surgery with injection coordinates keeps coordinate system"""
+        """Test thermistor second surgery with an injection"""
         surgeries = self._get_surgeries(
             **{
                 "Procedure": "HP + INJ + Thermistor Implant",
@@ -2169,13 +2184,13 @@ class TestNSB2023ThermistorMapping(TestCase):
             }
         )
 
-        self.assertEqual(1, len(surgeries))
+        self.assertEqual(2, len(surgeries))
         surgery = surgeries[0]
+        self.assertEqual("2026-12-14", str(surgery.start_date))
         self.assertEqual(
-            [Headframe, BrainInjection, DeviceImplant],
+            [Headframe, BrainInjection],
             [type(procedure) for procedure in surgery.procedures],
         )
-        self.assertEqual(self.expected_implant, surgery.procedures[2])
         self.assertEqual(
             [[Translation(translation=[3.0, 2.0, 0])]],
             surgery.procedures[1].coordinates,
@@ -2184,6 +2199,8 @@ class TestNSB2023ThermistorMapping(TestCase):
             CoordinateSystemLibrary.BREGMA_ARI,
             surgery.global_coordinate_system,
         )
+        self.assertIsInstance(Surgery.model_validate(surgeries[1]), Surgery)
+        self._assert_thermistor_surgery(surgeries[1], "2026-12-14")
 
     def test_get_surgeries_no_thermistor(self):
         """Test the procedure name alone does not add a thermistor implant"""
@@ -2200,12 +2217,14 @@ class TestNSB2023ThermistorMapping(TestCase):
         )
 
     def test_get_surgeries_thermistor_measured_coordinates(self):
-        """Test surgery with measured coordinates keeps coordinate system"""
+        """Test thermistor second surgery with measured coordinates"""
         surgeries = self._get_surgeries(Breg2Lamb=4.5)
 
-        self.assertEqual(1, len(surgeries))
+        self.assertEqual(2, len(surgeries))
         surgery = surgeries[0]
-        self.assertEqual(self.expected_implant, surgery.procedures[1])
+        self.assertEqual(
+            [Headframe], [type(procedure) for procedure in surgery.procedures]
+        )
         self.assertEqual(
             {Origin.LAMBDA: Translation(translation=[-4.5, 0, 0])},
             surgery.measured_coordinates,
@@ -2214,6 +2233,20 @@ class TestNSB2023ThermistorMapping(TestCase):
             CoordinateSystemLibrary.BREGMA_ARI,
             surgery.global_coordinate_system,
         )
+        self._assert_thermistor_surgery(surgeries[1], "2026-12-14")
+
+    def test_get_surgeries_thermistor_second_surgery_no_date(self):
+        """Test the second thermistor surgery without during info"""
+        surgeries = self._get_surgeries(
+            **{"Headpost_x0020_Perform_x0020_Dur": None, "Breg2Lamb": 4.5}
+        )
+
+        self.assertEqual(2, len(surgeries))
+        self.assertEqual(
+            [Headframe],
+            [type(procedure) for procedure in surgeries[0].procedures],
+        )
+        self._assert_thermistor_surgery(surgeries[1], None)
 
     def test_get_surgeries_thermistor_followup(self):
         """Test thermistor implant follows the headpost to the follow-up"""

@@ -3463,37 +3463,27 @@ class MappedNSBList:
             )
         return False
 
+    @staticmethod
     def _map_thermistor_coordinate_system(
-        self,
         procedures: List,
-        measured_coordinates: Optional[Dict[Origin, Translation]],
         coordinate_system: Optional[CoordinateSystem],
     ) -> Optional[CoordinateSystem]:
         """
-        Maps the coordinate system of a surgery that may hold a thermistor
-        implant. The thermistor position is relative to FRONTNASAL_SUTURE_AR,
-        so that is used unless the surgery already has other coordinates.
+        Maps the coordinate system of a surgery. The thermistor position is
+        relative to FRONTNASAL_SUTURE_AR, so that is used when the surgery
+        holds the thermistor implant.
         Parameters
         ----------
         procedures: List
             The procedures in the surgery.
-        measured_coordinates: Optional[Dict[Origin, Translation]]
-            The measured coordinates of the surgery.
         coordinate_system: Optional[CoordinateSystem]
             The coordinate system determined from the other procedures.
         Returns
         -------
             Optional[CoordinateSystem]
         """
-        other_procedures = [
-            procedure
-            for procedure in procedures
-            if not isinstance(procedure, DeviceImplant)
-        ]
-        if (
-            len(other_procedures) < len(procedures)
-            and not measured_coordinates
-            and not self._contains_translation(other_procedures)
+        if any(
+            isinstance(procedure, DeviceImplant) for procedure in procedures
         ):
             return FRONTNASAL_SUTURE_AR
         return coordinate_system
@@ -3852,16 +3842,44 @@ class MappedNSBList:
                 else:
                     other_procedures.append(probe_implant_proc)
 
-        # The thermistor is implanted during the same surgery as the headframe
+        # The thermistor is implanted during the same surgery as the headframe.
+        # Its position is relative to the frontonasal suture, so if that
+        # surgery has bregma coordinates the implant goes in a second Surgery
+        # on the same date.
+        thermistor_surgery = None
         if self.has_thermistor_implant():
             thermistor_implant = self._map_thermistor_implant()
-            hp_during = self.aind_headpost_perform_dur
-            if hp_during == During.INITIAL:
-                initial_procedures.append(thermistor_implant)
-            elif hp_during == During.FOLLOW_UP:
-                followup_procedures.append(thermistor_implant)
+            procedures, coord_system, start_date, surgeon = {
+                During.INITIAL: (
+                    initial_procedures,
+                    initial_coord_system,
+                    initial_start_date,
+                    initial_surgeon,
+                ),
+                During.FOLLOW_UP: (
+                    followup_procedures,
+                    followup_coord_system,
+                    followup_start_date,
+                    followup_surgeon,
+                ),
+            }.get(
+                self.aind_headpost_perform_dur,
+                (other_procedures, BREGMA_ARD, None, "NSB"),
+            )
+            measured_coordinates = self.map_measured_coordinates(
+                self.aind_breg2_lamb, coord_system
+            )
+            if measured_coordinates or self._contains_translation(procedures):
+                thermistor_surgery = dict(
+                    start_date=start_date,
+                    experimenters=[surgeon],
+                    ethics_review_id=iacuc_protocol,
+                    procedures=[thermistor_implant],
+                    coordinate_system=FRONTNASAL_SUTURE_AR,
+                    global_coordinate_system=FRONTNASAL_SUTURE_AR,
+                )
             else:
-                other_procedures.append(thermistor_implant)
+                procedures.append(thermistor_implant)
 
         # --- 4. Surgery objects ---
         if initial_procedures:
@@ -3870,7 +3888,7 @@ class MappedNSBList:
                 self.aind_breg2_lamb, initial_coord_system
             )
             initial_coord_system = self._map_thermistor_coordinate_system(
-                initial_procedures, measured_coordinates, initial_coord_system
+                initial_procedures, initial_coord_system
             )
             try:
                 initial_surgery = Surgery(
@@ -3910,9 +3928,7 @@ class MappedNSBList:
                 self.aind_breg2_lamb, followup_coord_system
             )
             followup_coord_system = self._map_thermistor_coordinate_system(
-                followup_procedures,
-                measured_coordinates,
-                followup_coord_system,
+                followup_procedures, followup_coord_system
             )
             try:
                 followup_surgery = Surgery(
@@ -3952,7 +3968,7 @@ class MappedNSBList:
                 self.aind_breg2_lamb, BREGMA_ARD
             )
             other_coord_system = self._map_thermistor_coordinate_system(
-                other_procedures, measured_coordinates, None
+                other_procedures, None
             )
             other_surgery = Surgery.model_construct(
                 start_date=None,
@@ -3969,4 +3985,10 @@ class MappedNSBList:
                 global_coordinate_system=other_coord_system,
             )
             surgeries.append(other_surgery)
+
+        if thermistor_surgery:
+            try:
+                surgeries.append(Surgery(**thermistor_surgery))
+            except ValidationError:
+                surgeries.append(Surgery.model_construct(**thermistor_surgery))
         return surgeries
