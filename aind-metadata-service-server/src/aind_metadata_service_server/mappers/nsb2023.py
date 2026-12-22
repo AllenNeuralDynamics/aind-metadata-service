@@ -3843,33 +3843,28 @@ class MappedNSBList:
                     other_procedures.append(probe_implant_proc)
 
         # The thermistor is implanted during the same surgery as the headframe.
-        # Its position is relative to the frontonasal suture, so if that
-        # surgery has bregma coordinates the implant goes in a second Surgery
-        # on the same date.
+        # Its position is relative to the frontonasal suture, so if another
+        # procedure in that surgery has a bregma position (an injection or a
+        # fiber implant) the implant goes in a second Surgery on the same date.
         thermistor_surgery = None
         if self.has_thermistor_implant():
             thermistor_implant = self._map_thermistor_implant()
-            procedures, coord_system, start_date, surgeon = {
+            procedures, start_date, surgeon = {
                 During.INITIAL: (
                     initial_procedures,
-                    initial_coord_system,
                     initial_start_date,
                     initial_surgeon,
                 ),
                 During.FOLLOW_UP: (
                     followup_procedures,
-                    followup_coord_system,
                     followup_start_date,
                     followup_surgeon,
                 ),
             }.get(
                 self.aind_headpost_perform_dur,
-                (other_procedures, BREGMA_ARD, None, "NSB"),
+                (other_procedures, None, "NSB"),
             )
-            measured_coordinates = self.map_measured_coordinates(
-                self.aind_breg2_lamb, coord_system
-            )
-            if measured_coordinates or self._contains_translation(procedures):
+            if self._contains_translation(procedures):
                 thermistor_surgery = dict(
                     start_date=start_date,
                     experimenters=[surgeon],
