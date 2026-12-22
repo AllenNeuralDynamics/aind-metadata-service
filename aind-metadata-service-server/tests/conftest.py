@@ -33,6 +33,10 @@ from aind_metadata_service_server.sessions import (
 with (
     pytest.warns(DeprecationWarning, match="DEPTH axis"),
     pytest.warns(DeprecationWarning, match="extra keyword arguments"),
+    patch(
+        "aind_data_schema_models.mouse_anatomy.get_emapa_id",
+        side_effect={"frontonasal suture": "35359"}.get,
+    ),
 ):
     from aind_metadata_service_server.main import app
 
@@ -223,6 +227,12 @@ def mock_emapa_api():
                 {
                     "iri": "http://purl.obolibrary.org/obo/EMAPA_17180",
                     "label": "venous sinus",
+                }
+            ],
+            "frontonasal suture": [
+                {
+                    "iri": "http://purl.obolibrary.org/obo/EMAPA_35359",
+                    "label": "frontonasal suture",
                 }
             ],
         }
