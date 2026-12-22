@@ -53,7 +53,7 @@ from aind_sharepoint_service_async_client.models import (
     NSB2023SurgeryStatus,
     NSB2023Thermistor,
 )
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from aind_metadata_service_server.models import IntendedMeasurementInformation
 
@@ -278,6 +278,17 @@ BREGMA_ARD = CoordinateSystem(
         Axis(name=AxisName.AP, direction=Direction.PA),
         Axis(name=AxisName.ML, direction=Direction.LR),
         Axis(name=AxisName.DEPTH, direction=Direction.UD),
+    ],
+)
+
+# Coordinate system for surgeries with a thermistor implant (2 axes: AP, ML)
+FRONTNASAL_SUTURE_AR = CoordinateSystem(
+    name="FRONTNASAL-SUTURE_AR",
+    origin=Origin.BREGMA,
+    axis_unit=SizeUnit.MM,
+    axes=[
+        Axis(name=AxisName.AP, direction=Direction.PA),
+        Axis(name=AxisName.ML, direction=Direction.LR),
     ],
 )
 
@@ -3439,6 +3450,54 @@ class MappedNSBList:
             transform=[Translation(translation=[3.1, 0.5])],
         )
 
+    @staticmethod
+    def _contains_translation(value: Any) -> bool:
+        """Checks whether a Translation is nested anywhere in the value."""
+        if isinstance(value, Translation):
+            return True
+        if isinstance(value, BaseModel):
+            value = list(value.__dict__.values())
+        if isinstance(value, list):
+            return any(
+                MappedNSBList._contains_translation(item) for item in value
+            )
+        return False
+
+    def _map_thermistor_coordinate_system(
+        self,
+        procedures: List,
+        measured_coordinates: Optional[Dict[Origin, Translation]],
+        coordinate_system: Optional[CoordinateSystem],
+    ) -> Optional[CoordinateSystem]:
+        """
+        Maps the coordinate system of a surgery that may hold a thermistor
+        implant. The thermistor position is relative to FRONTNASAL_SUTURE_AR,
+        so that is used unless the surgery already has other coordinates.
+        Parameters
+        ----------
+        procedures: List
+            The procedures in the surgery.
+        measured_coordinates: Optional[Dict[Origin, Translation]]
+            The measured coordinates of the surgery.
+        coordinate_system: Optional[CoordinateSystem]
+            The coordinate system determined from the other procedures.
+        Returns
+        -------
+            Optional[CoordinateSystem]
+        """
+        other_procedures = [
+            procedure
+            for procedure in procedures
+            if not isinstance(procedure, DeviceImplant)
+        ]
+        if (
+            len(other_procedures) < len(procedures)
+            and not measured_coordinates
+            and not self._contains_translation(other_procedures)
+        ):
+            return FRONTNASAL_SUTURE_AR
+        return coordinate_system
+
     def get_surgeries(self) -> List[Surgery]:
         """Get a List of Surgeries."""
 
@@ -3810,6 +3869,9 @@ class MappedNSBList:
             measured_coordinates = self.map_measured_coordinates(
                 self.aind_breg2_lamb, initial_coord_system
             )
+            initial_coord_system = self._map_thermistor_coordinate_system(
+                initial_procedures, measured_coordinates, initial_coord_system
+            )
             try:
                 initial_surgery = Surgery(
                     start_date=initial_start_date,
@@ -3846,6 +3908,11 @@ class MappedNSBList:
             self.assign_fiber_probe_names(followup_procedures)
             measured_coordinates = self.map_measured_coordinates(
                 self.aind_breg2_lamb, followup_coord_system
+            )
+            followup_coord_system = self._map_thermistor_coordinate_system(
+                followup_procedures,
+                measured_coordinates,
+                followup_coord_system,
             )
             try:
                 followup_surgery = Surgery(
@@ -3884,6 +3951,9 @@ class MappedNSBList:
             measured_coordinates = self.map_measured_coordinates(
                 self.aind_breg2_lamb, BREGMA_ARD
             )
+            other_coord_system = self._map_thermistor_coordinate_system(
+                other_procedures, measured_coordinates, None
+            )
             other_surgery = Surgery.model_construct(
                 start_date=None,
                 experimenters=["NSB"],
@@ -3895,6 +3965,8 @@ class MappedNSBList:
                 notes=notes,
                 procedures=other_procedures,
                 measured_coordinates=measured_coordinates,
+                coordinate_system=other_coord_system,
+                global_coordinate_system=other_coord_system,
             )
             surgeries.append(other_surgery)
         return surgeries
