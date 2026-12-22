@@ -2061,6 +2061,7 @@ class TestNSB2023CoordinateMapping(TestCase):
         self.assertEqual(coord_sys, CoordinateSystemLibrary.BREGMA_ARI)
 
 
+@pytest.mark.usefixtures("mock_emapa_api")
 class TestNSB2023ThermistorMapping(TestCase):
     """Tests thermistor implant mapping"""
 
