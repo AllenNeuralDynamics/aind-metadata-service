@@ -2217,36 +2217,33 @@ class TestNSB2023ThermistorMapping(TestCase):
         )
 
     def test_get_surgeries_thermistor_measured_coordinates(self):
-        """Test measured coordinates alone keep the thermistor in place"""
+        """Test thermistor second surgery with measured coordinates"""
         surgeries = self._get_surgeries(Breg2Lamb=4.5)
 
-        self.assertEqual(1, len(surgeries))
+        self.assertEqual(2, len(surgeries))
         surgery = surgeries[0]
-        self.assertIsInstance(Surgery.model_validate(surgery), Surgery)
-        self.assertIsInstance(surgery.procedures[0], Headframe)
-        self.assertEqual(self.expected_implant, surgery.procedures[1])
+        self.assertEqual(
+            [Headframe], [type(procedure) for procedure in surgery.procedures]
+        )
         self.assertEqual(
             {Origin.LAMBDA: Translation(translation=[-4.5, 0, 0])},
             surgery.measured_coordinates,
         )
         self.assertEqual(
-            FRONTNASAL_SUTURE_AR, surgery.global_coordinate_system
+            CoordinateSystemLibrary.BREGMA_ARI,
+            surgery.global_coordinate_system,
         )
+        self._assert_thermistor_surgery(surgeries[1], "2026-12-14")
 
     def test_get_surgeries_thermistor_second_surgery_no_date(self):
         """Test the second thermistor surgery without during info"""
         surgeries = self._get_surgeries(
-            **{
-                "Procedure": "WHC NP + Thermistor Implant",
-                "Headpost_x0020_Perform_x0020_Dur": None,
-                "CraniotomyType": "5mm",
-                "Craniotomy_x0020_Perform_x0020_D": None,
-            }
+            **{"Headpost_x0020_Perform_x0020_Dur": None, "Breg2Lamb": 4.5}
         )
 
         self.assertEqual(2, len(surgeries))
         self.assertEqual(
-            [Headframe, Craniotomy, Headframe],
+            [Headframe],
             [type(procedure) for procedure in surgeries[0].procedures],
         )
         self._assert_thermistor_surgery(surgeries[1], None)
