@@ -17,7 +17,7 @@ from aind_data_schema.components.coordinates import (
     Rotation,
     Translation,
 )
-from aind_data_schema.components.devices import FiberProbe
+from aind_data_schema.components.devices import Device, FiberProbe
 from aind_data_schema.components.injection_procedures import (
     InjectionDynamics,
     InjectionProfile,
@@ -29,6 +29,7 @@ from aind_data_schema.components.surgery_procedures import (
     BrainInjection,
     Craniotomy,
     CraniotomyType,
+    DeviceImplant,
     Headframe,
     HeadframeMaterial,
     ProbeImplant,
@@ -50,8 +51,9 @@ from aind_sharepoint_service_async_client.models import (
     NSB2023List,
     NSB2023Procedure,
     NSB2023SurgeryStatus,
+    NSB2023Thermistor,
 )
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from aind_metadata_service_server.models import IntendedMeasurementInformation
 
@@ -276,6 +278,17 @@ BREGMA_ARD = CoordinateSystem(
         Axis(name=AxisName.AP, direction=Direction.PA),
         Axis(name=AxisName.ML, direction=Direction.LR),
         Axis(name=AxisName.DEPTH, direction=Direction.UD),
+    ],
+)
+
+# Coordinate system for surgeries with a thermistor implant (2 axes: AP, ML)
+FRONTNASAL_SUTURE_AR = CoordinateSystem(
+    name="FRONTNASAL-SUTURE_AR",
+    origin=Origin.BREGMA,
+    axis_unit=SizeUnit.MM,
+    axes=[
+        Axis(name=AxisName.AP, direction=Direction.PA),
+        Axis(name=AxisName.ML, direction=Direction.LR),
     ],
 )
 
@@ -2596,6 +2609,10 @@ class MappedNSBList:
             return True
         return False
 
+    def has_thermistor_implant(self) -> bool:
+        """Is there a thermistor implant?"""
+        return self._nsb.thermistor == NSB2023Thermistor.YES
+
     def surgery_during_info(self, during: During) -> SurgeryDuringInfo:
         """
         Compiles burr hole information from NSB data
@@ -3408,6 +3425,69 @@ class MappedNSBList:
                 level=level,
             )
 
+    @staticmethod
+    def _map_thermistor_implant() -> DeviceImplant:
+        """Maps the thermistor implant. NSB does not record its position."""
+        # Coordinates are fixed based on conversation with Tiffany Ona
+        # (fall 2026)
+        return DeviceImplant(
+            implanted_device=Device(
+                name="Thermistor wire",
+                manufacturer=Organization.TE_CONNECTIVITY,
+                model="GAG22K7MCD419",
+                notes="",
+            ),
+            relative_position=[
+                AnatomicalRelative.ANTERIOR,
+                AnatomicalRelative.RIGHT,
+            ],
+            local_coordinate_system=CoordinateSystem(
+                name="THERMISTOR",
+                origin=Origin.TIP,
+                axis_unit=SizeUnit.MM,
+                axes=[],
+            ),
+            transform=[Translation(translation=[3.1, 0.5])],
+        )
+
+    @staticmethod
+    def _contains_translation(value: Any) -> bool:
+        """Checks whether a Translation is nested anywhere in the value."""
+        if isinstance(value, Translation):
+            return True
+        if isinstance(value, BaseModel):
+            value = list(value.__dict__.values())
+        if isinstance(value, list):
+            return any(
+                MappedNSBList._contains_translation(item) for item in value
+            )
+        return False
+
+    @staticmethod
+    def _map_thermistor_coordinate_system(
+        procedures: List,
+        coordinate_system: Optional[CoordinateSystem],
+    ) -> Optional[CoordinateSystem]:
+        """
+        Maps the coordinate system of a surgery. The thermistor position is
+        relative to FRONTNASAL_SUTURE_AR, so that is used when the surgery
+        holds the thermistor implant.
+        Parameters
+        ----------
+        procedures: List
+            The procedures in the surgery.
+        coordinate_system: Optional[CoordinateSystem]
+            The coordinate system determined from the other procedures.
+        Returns
+        -------
+            Optional[CoordinateSystem]
+        """
+        if any(
+            isinstance(procedure, DeviceImplant) for procedure in procedures
+        ):
+            return FRONTNASAL_SUTURE_AR
+        return coordinate_system
+
     def get_surgeries(self) -> List[Surgery]:
         """Get a List of Surgeries."""
 
@@ -3762,11 +3842,53 @@ class MappedNSBList:
                 else:
                     other_procedures.append(probe_implant_proc)
 
+        # The thermistor is implanted during the same surgery as the headframe.
+        # Its position is relative to the frontonasal suture, so if that
+        # surgery has bregma coordinates the implant goes in a second Surgery
+        # on the same date.
+        thermistor_surgery = None
+        if self.has_thermistor_implant():
+            thermistor_implant = self._map_thermistor_implant()
+            procedures, coord_system, start_date, surgeon = {
+                During.INITIAL: (
+                    initial_procedures,
+                    initial_coord_system,
+                    initial_start_date,
+                    initial_surgeon,
+                ),
+                During.FOLLOW_UP: (
+                    followup_procedures,
+                    followup_coord_system,
+                    followup_start_date,
+                    followup_surgeon,
+                ),
+            }.get(
+                self.aind_headpost_perform_dur,
+                (other_procedures, BREGMA_ARD, None, "NSB"),
+            )
+            measured_coordinates = self.map_measured_coordinates(
+                self.aind_breg2_lamb, coord_system
+            )
+            if measured_coordinates or self._contains_translation(procedures):
+                thermistor_surgery = dict(
+                    start_date=start_date,
+                    experimenters=[surgeon],
+                    ethics_review_id=iacuc_protocol,
+                    procedures=[thermistor_implant],
+                    coordinate_system=FRONTNASAL_SUTURE_AR,
+                    global_coordinate_system=FRONTNASAL_SUTURE_AR,
+                )
+            else:
+                procedures.append(thermistor_implant)
+
         # --- 4. Surgery objects ---
         if initial_procedures:
             self.assign_fiber_probe_names(initial_procedures)
             measured_coordinates = self.map_measured_coordinates(
                 self.aind_breg2_lamb, initial_coord_system
+            )
+            initial_coord_system = self._map_thermistor_coordinate_system(
+                initial_procedures, initial_coord_system
             )
             try:
                 initial_surgery = Surgery(
@@ -3805,6 +3927,9 @@ class MappedNSBList:
             measured_coordinates = self.map_measured_coordinates(
                 self.aind_breg2_lamb, followup_coord_system
             )
+            followup_coord_system = self._map_thermistor_coordinate_system(
+                followup_procedures, followup_coord_system
+            )
             try:
                 followup_surgery = Surgery(
                     start_date=followup_start_date,
@@ -3842,6 +3967,9 @@ class MappedNSBList:
             measured_coordinates = self.map_measured_coordinates(
                 self.aind_breg2_lamb, BREGMA_ARD
             )
+            other_coord_system = self._map_thermistor_coordinate_system(
+                other_procedures, None
+            )
             other_surgery = Surgery.model_construct(
                 start_date=None,
                 experimenters=["NSB"],
@@ -3853,6 +3981,14 @@ class MappedNSBList:
                 notes=notes,
                 procedures=other_procedures,
                 measured_coordinates=measured_coordinates,
+                coordinate_system=other_coord_system,
+                global_coordinate_system=other_coord_system,
             )
             surgeries.append(other_surgery)
+
+        if thermistor_surgery:
+            try:
+                surgeries.append(Surgery(**thermistor_surgery))
+            except ValidationError:
+                surgeries.append(Surgery.model_construct(**thermistor_surgery))
         return surgeries
