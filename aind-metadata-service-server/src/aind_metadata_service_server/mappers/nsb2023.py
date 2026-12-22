@@ -37,6 +37,7 @@ from aind_data_schema.components.surgery_procedures import (
 from aind_data_schema_models.brain_atlas import BrainStructureModel, CCFv3
 from aind_data_schema_models.coordinates import AnatomicalRelative, Origin
 from aind_data_schema_models.devices import FerruleMaterial
+from aind_data_schema_models.mouse_anatomy import MouseAnatomy
 from aind_data_schema_models.organizations import Organization
 from aind_data_schema_models.units import (
     AngleUnit,
@@ -284,7 +285,7 @@ BREGMA_ARD = CoordinateSystem(
 # Coordinate system for surgeries with a thermistor implant (2 axes: AP, ML)
 FRONTNASAL_SUTURE_AR = CoordinateSystem(
     name="FRONTNASAL-SUTURE_AR",
-    origin=Origin.BREGMA,
+    origin=MouseAnatomy.FRONTONASAL_SUTURE,
     axis_unit=SizeUnit.MM,
     axes=[
         Axis(name=AxisName.AP, direction=Direction.PA),
@@ -3875,7 +3876,6 @@ class MappedNSBList:
                     experimenters=[surgeon],
                     ethics_review_id=iacuc_protocol,
                     procedures=[thermistor_implant],
-                    coordinate_system=FRONTNASAL_SUTURE_AR,
                     global_coordinate_system=FRONTNASAL_SUTURE_AR,
                 )
             else:
@@ -3902,7 +3902,6 @@ class MappedNSBList:
                     notes=notes,
                     procedures=initial_procedures,
                     measured_coordinates=measured_coordinates,
-                    coordinate_system=initial_coord_system,
                     global_coordinate_system=initial_coord_system,
                 )
             except (ValidationError, TypeError):
@@ -3917,7 +3916,6 @@ class MappedNSBList:
                     notes=notes,
                     procedures=initial_procedures,
                     measured_coordinates=measured_coordinates,
-                    coordinate_system=initial_coord_system,
                     global_coordinate_system=initial_coord_system,
                 )
             surgeries.append(initial_surgery)
@@ -3942,7 +3940,6 @@ class MappedNSBList:
                     notes=notes,
                     procedures=followup_procedures,
                     measured_coordinates=measured_coordinates,
-                    coordinate_system=followup_coord_system,
                     global_coordinate_system=followup_coord_system,
                 )
             except ValidationError:
@@ -3957,7 +3954,6 @@ class MappedNSBList:
                     notes=notes,
                     procedures=followup_procedures,
                     measured_coordinates=measured_coordinates,
-                    coordinate_system=followup_coord_system,
                     global_coordinate_system=followup_coord_system,
                 )
             surgeries.append(followup_surgery)
@@ -3981,7 +3977,6 @@ class MappedNSBList:
                 notes=notes,
                 procedures=other_procedures,
                 measured_coordinates=measured_coordinates,
-                coordinate_system=other_coord_system,
                 global_coordinate_system=other_coord_system,
             )
             surgeries.append(other_surgery)
