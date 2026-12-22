@@ -3826,7 +3826,6 @@ class MappedNSBList:
                         primary_targeted_structure=primary_target,
                         other_targeted_structure=other_targets,
                         device_name=None,  # Will be assigned
-                        coordinate_system=coordinate_system,
                         local_coordinate_system=coordinate_system,
                         transform=transforms[0],
                     ),
@@ -3875,7 +3874,6 @@ class MappedNSBList:
                     experimenters=[surgeon],
                     ethics_review_id=iacuc_protocol,
                     procedures=[thermistor_implant],
-                    coordinate_system=FRONTNASAL_SUTURE_AR,
                     global_coordinate_system=FRONTNASAL_SUTURE_AR,
                 )
             else:
@@ -3902,7 +3900,6 @@ class MappedNSBList:
                     notes=notes,
                     procedures=initial_procedures,
                     measured_coordinates=measured_coordinates,
-                    coordinate_system=initial_coord_system,
                     global_coordinate_system=initial_coord_system,
                 )
             except (ValidationError, TypeError):
@@ -3917,7 +3914,6 @@ class MappedNSBList:
                     notes=notes,
                     procedures=initial_procedures,
                     measured_coordinates=measured_coordinates,
-                    coordinate_system=initial_coord_system,
                     global_coordinate_system=initial_coord_system,
                 )
             surgeries.append(initial_surgery)
@@ -3942,7 +3938,6 @@ class MappedNSBList:
                     notes=notes,
                     procedures=followup_procedures,
                     measured_coordinates=measured_coordinates,
-                    coordinate_system=followup_coord_system,
                     global_coordinate_system=followup_coord_system,
                 )
             except ValidationError:
@@ -3957,7 +3952,6 @@ class MappedNSBList:
                     notes=notes,
                     procedures=followup_procedures,
                     measured_coordinates=measured_coordinates,
-                    coordinate_system=followup_coord_system,
                     global_coordinate_system=followup_coord_system,
                 )
             surgeries.append(followup_surgery)
@@ -3981,7 +3975,6 @@ class MappedNSBList:
                 notes=notes,
                 procedures=other_procedures,
                 measured_coordinates=measured_coordinates,
-                coordinate_system=other_coord_system,
                 global_coordinate_system=other_coord_system,
             )
             surgeries.append(other_surgery)

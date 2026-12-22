@@ -1312,7 +1312,6 @@ class MappedNSBList:
                     device_config=ProbeConfig(
                         primary_targeted_structure=CCFv3.ROOT,
                         device_name="Probe A",
-                        coordinate_system=coordinate_system,
                         local_coordinate_system=coordinate_system,
                         transform=transform,
                     ),
@@ -1334,7 +1333,6 @@ class MappedNSBList:
                     device_config=ProbeConfig(
                         primary_targeted_structure=CCFv3.ROOT,
                         device_name="Probe B",
-                        coordinate_system=coordinate_system,
                         local_coordinate_system=coordinate_system,
                         transform=transform,
                     ),
@@ -1410,7 +1408,6 @@ class MappedNSBList:
                     anaesthesia=anaesthesia,
                     workstation_id=workstation_id,
                     procedures=procedures,
-                    coordinate_system=coord,
                     global_coordinate_system=coord,
                 )
             except ValidationError:
@@ -1423,7 +1420,6 @@ class MappedNSBList:
                     anaesthesia=anaesthesia,
                     workstation_id=workstation_id,
                     procedures=procedures,
-                    coordinate_system=coord,
                     global_coordinate_system=coord,
                 )
             surgeries.append(surgery)
@@ -1456,7 +1452,6 @@ class MappedNSBList:
                     workstation_id=workstation_id,
                     procedures=[injection],
                     measured_coordinates=measured_coordinates,
-                    coordinate_system=coord,
                     global_coordinate_system=coord,
                 )
             except ValidationError:
@@ -1475,7 +1470,6 @@ class MappedNSBList:
                     workstation_id=workstation_id,
                     procedures=[injection],
                     measured_coordinates=measured_coordinates,
-                    coordinate_system=coord,
                     global_coordinate_system=coord,
                 )
             surgeries.append(surgery)
@@ -1511,7 +1505,6 @@ class MappedNSBList:
                     workstation_id=workstation_id,
                     procedures=[injection],
                     measured_coordinates=measured_coordinates,
-                    coordinate_system=coord,
                     global_coordinate_system=coord,
                 )
             except ValidationError:
@@ -1530,7 +1523,6 @@ class MappedNSBList:
                     workstation_id=workstation_id,
                     procedures=[injection],
                     measured_coordinates=measured_coordinates,
-                    coordinate_system=coord,
                     global_coordinate_system=coord,
                 )
             surgeries.append(surgery)
