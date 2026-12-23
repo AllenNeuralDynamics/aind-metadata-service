@@ -3827,7 +3827,6 @@ class MappedNSBList:
                         primary_targeted_structure=primary_target,
                         other_targeted_structure=other_targets,
                         device_name=None,  # Will be assigned
-                        coordinate_system=coordinate_system,
                         local_coordinate_system=coordinate_system,
                         transform=transforms[0],
                     ),
