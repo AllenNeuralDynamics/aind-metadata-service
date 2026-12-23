@@ -333,6 +333,17 @@ class TestNSB2019InjectionMapping(TestCase):
         """Test detection of first injection procedure"""
         self.assertTrue(self.mapper.has_injection_procedure)
 
+    def test_left_injection_uses_ml_for_side_and_rotation(self):
+        """Negative ML overrides an inconsistent recorded hemisphere."""
+        data = dict(self.injection_data, Inj1angle0="10 degrees")
+        data["Virus_x0020_Hemisphere"] = "Right"
+        mapper = MappedNSBList(nsb=NSB2019List.model_validate(data))
+        injection = mapper.get_first_injection_procedure()
+        self.assertEqual(
+            injection.relative_position, [AnatomicalRelative.LEFT]
+        )
+        self.assertEqual(injection.coordinates[0][1].angles, [-10, 0, 0])
+
     def test_map_first_injection_procedure(self):
         """Test creation of first BrainInjection procedure"""
         injection = self.mapper.get_first_injection_procedure()

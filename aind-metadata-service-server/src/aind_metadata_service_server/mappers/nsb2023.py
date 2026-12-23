@@ -41,7 +41,6 @@ from aind_data_schema_models.devices import FerruleMaterial
 from aind_data_schema_models.mouse_anatomy import MouseAnatomy
 from aind_data_schema_models.organizations import Organization
 from aind_data_schema_models.units import (
-    AngleUnit,
     CurrentUnit,
     SizeUnit,
     VolumeUnit,
@@ -57,6 +56,10 @@ from aind_sharepoint_service_async_client.models import (
 )
 from pydantic import BaseModel, ValidationError
 
+from aind_metadata_service_server.mappers.nsb_coordinates import (
+    hemisphere_from_ml,
+    outward_rotation,
+)
 from aind_metadata_service_server.models import IntendedMeasurementInformation
 
 
@@ -931,18 +934,8 @@ class MappedNSBList:
     @property
     def aind_burr_3_hemisphere(self) -> Optional[AnatomicalRelative]:
         """Maps burr_3_hemisphere to aind model"""
-        return (
-            None
-            if self._nsb.burr_x0020_3_x0020_hemisphere is None
-            else {
-                self._nsb.burr_x0020_3_x0020_hemisphere.SELECT: None,
-                self._nsb.burr_x0020_3_x0020_hemisphere.LEFT: (
-                    AnatomicalRelative.LEFT
-                ),
-                self._nsb.burr_x0020_3_x0020_hemisphere.RIGHT: (
-                    AnatomicalRelative.RIGHT
-                ),
-            }.get(self._nsb.burr_x0020_3_x0020_hemisphere, None)
+        return hemisphere_from_ml(
+            self.aind_burr3_m_l, self._nsb.burr_x0020_3_x0020_hemisphere
         )
 
     @property
@@ -1089,18 +1082,8 @@ class MappedNSBList:
     @property
     def aind_burr_4_hemisphere(self) -> Optional[AnatomicalRelative]:
         """Maps burr_4_hemisphere to aind model"""
-        return (
-            None
-            if self._nsb.burr_x0020_4_x0020_hemisphere is None
-            else {
-                self._nsb.burr_x0020_4_x0020_hemisphere.SELECT: None,
-                self._nsb.burr_x0020_4_x0020_hemisphere.LEFT: (
-                    AnatomicalRelative.LEFT
-                ),
-                self._nsb.burr_x0020_4_x0020_hemisphere.RIGHT: (
-                    AnatomicalRelative.RIGHT
-                ),
-            }.get(self._nsb.burr_x0020_4_x0020_hemisphere, None)
+        return hemisphere_from_ml(
+            self.aind_burr4_m_l, self._nsb.burr_x0020_4_x0020_hemisphere
         )
 
     @property
@@ -1261,18 +1244,8 @@ class MappedNSBList:
     @property
     def aind_burr_5_hemisphere(self) -> Optional[AnatomicalRelative]:
         """Maps burr_5_hemisphere to aind model"""
-        return (
-            None
-            if self._nsb.burr_x0020_5_x0020_hemisphere is None
-            else {
-                self._nsb.burr_x0020_5_x0020_hemisphere.SELECT: None,
-                self._nsb.burr_x0020_5_x0020_hemisphere.LEFT: (
-                    AnatomicalRelative.LEFT
-                ),
-                self._nsb.burr_x0020_5_x0020_hemisphere.RIGHT: (
-                    AnatomicalRelative.RIGHT
-                ),
-            }.get(self._nsb.burr_x0020_5_x0020_hemisphere, None)
+        return hemisphere_from_ml(
+            self.aind_burr_5_m_l, self._nsb.burr_x0020_5_x0020_hemisphere
         )
 
     @property
@@ -1440,18 +1413,8 @@ class MappedNSBList:
     @property
     def aind_burr_6_hemisphere(self) -> Optional[AnatomicalRelative]:
         """Maps burr_6_hemisphere to aind model"""
-        return (
-            None
-            if self._nsb.burr_x0020_6_x0020_hemisphere is None
-            else {
-                self._nsb.burr_x0020_6_x0020_hemisphere.SELECT: None,
-                self._nsb.burr_x0020_6_x0020_hemisphere.LEFT: (
-                    AnatomicalRelative.LEFT
-                ),
-                self._nsb.burr_x0020_6_x0020_hemisphere.RIGHT: (
-                    AnatomicalRelative.RIGHT
-                ),
-            }.get(self._nsb.burr_x0020_6_x0020_hemisphere, None)
+        return hemisphere_from_ml(
+            self.aind_burr_6_m_l, self._nsb.burr_x0020_6_x0020_hemisphere
         )
 
     @property
@@ -1982,14 +1945,8 @@ class MappedNSBList:
     @property
     def aind_hemisphere2nd_inj(self) -> Optional[AnatomicalRelative]:
         """Maps hemisphere2nd_inj to aind model"""
-        return (
-            None
-            if self._nsb.hemisphere2nd_inj is None
-            else {
-                self._nsb.hemisphere2nd_inj.SELECT: None,
-                self._nsb.hemisphere2nd_inj.LEFT: AnatomicalRelative.LEFT,
-                self._nsb.hemisphere2nd_inj.RIGHT: AnatomicalRelative.RIGHT,
-            }.get(self._nsb.hemisphere2nd_inj, None)
+        return hemisphere_from_ml(
+            self.aind_ml2nd_inj, self._nsb.hemisphere2nd_inj
         )
 
     @property
@@ -2360,16 +2317,8 @@ class MappedNSBList:
     @property
     def aind_virus_hemisphere(self) -> Optional[AnatomicalRelative]:
         """Maps virus_hemisphere to aind model"""
-        return (
-            None
-            if self._nsb.virus_x0020_hemisphere is None
-            else {
-                self._nsb.virus_x0020_hemisphere.SELECT: None,
-                self._nsb.virus_x0020_hemisphere.LEFT: AnatomicalRelative.LEFT,
-                self._nsb.virus_x0020_hemisphere.RIGHT: (
-                    AnatomicalRelative.RIGHT
-                ),
-            }.get(self._nsb.virus_x0020_hemisphere, None)
+        return hemisphere_from_ml(
+            self.aind_virus_m_l, self._nsb.virus_x0020_hemisphere
         )
 
     @property
@@ -3349,10 +3298,7 @@ class MappedNSBList:
             """Only add a rotation if an angle was provided"""
             if angle is None:
                 return [translation]
-            rotation = Rotation(
-                angles=[float(angle), 0, 0], angles_unit=AngleUnit.DEG
-            )
-            return [translation, rotation]
+            return [translation, outward_rotation(angle, ml)]
 
         # If all coordinates are None, return empty translation
         if ap is None and ml is None and depth is None:

@@ -33,7 +33,6 @@ from aind_data_schema.components.surgery_procedures import (
 from aind_data_schema_models.brain_atlas import CCFv3
 from aind_data_schema_models.coordinates import AnatomicalRelative, Origin
 from aind_data_schema_models.units import (
-    AngleUnit,
     CurrentUnit,
     SizeUnit,
     TimeUnit,
@@ -44,6 +43,11 @@ from aind_sharepoint_service_async_client.models import (
     NSB2019SurgeryStatus,
 )
 from pydantic import ValidationError
+
+from aind_metadata_service_server.mappers.nsb_coordinates import (
+    hemisphere_from_ml,
+    outward_rotation,
+)
 
 
 @dataclass
@@ -382,14 +386,8 @@ class MappedNSBList:
     @property
     def aind_hemisphere2nd_inj(self) -> Optional[AnatomicalRelative]:
         """Maps hemisphere2nd_inj to aind model"""
-        return (
-            None
-            if self._nsb.hemisphere2nd_inj is None
-            else {
-                self._nsb.hemisphere2nd_inj.SELECT: None,
-                self._nsb.hemisphere2nd_inj.LEFT: AnatomicalRelative.LEFT,
-                self._nsb.hemisphere2nd_inj.RIGHT: AnatomicalRelative.RIGHT,
-            }.get(self._nsb.hemisphere2nd_inj, None)
+        return hemisphere_from_ml(
+            self.aind_ml2nd_inj, self._nsb.hemisphere2nd_inj
         )
 
     @property
@@ -759,16 +757,8 @@ class MappedNSBList:
     @property
     def aind_virus_hemisphere(self) -> Optional[AnatomicalRelative]:
         """Maps virus_hemisphere to aind model"""
-        return (
-            None
-            if self._nsb.virus_x0020_hemisphere is None
-            else {
-                self._nsb.virus_x0020_hemisphere.SELECT: None,
-                self._nsb.virus_x0020_hemisphere.LEFT: AnatomicalRelative.LEFT,
-                self._nsb.virus_x0020_hemisphere.RIGHT: (
-                    AnatomicalRelative.RIGHT
-                ),
-            }.get(self._nsb.virus_x0020_hemisphere, None)
+        return hemisphere_from_ml(
+            self.aind_virus_m_l, self._nsb.virus_x0020_hemisphere
         )
 
     @property
@@ -1184,9 +1174,7 @@ class MappedNSBList:
         transform = [Translation(translation=[ap, ml, 0])]
         # Only add a rotation if an angle was provided
         if angle is not None:
-            transform.append(
-                Rotation(angles=[angle, 0, 0], angles_unit=AngleUnit.DEG)
-            )
+            transform.append(outward_rotation(angle, ml))
         if depth is not None:
             transform.append(
                 Translation(
