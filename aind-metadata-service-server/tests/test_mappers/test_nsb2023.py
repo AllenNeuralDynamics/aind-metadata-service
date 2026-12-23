@@ -717,29 +717,36 @@ class TestNSB2023InjectionMapping(TestCase):
         self.assertIsNotNone(hemisphere)
         self.assertEqual(hemisphere.value, "Right")
 
-    def test_injection_side_and_rotation_from_ml(self):
-        """ML determines the side; zero or absent ML preserves source data."""
-        for ml, angle, side, expected in (
-            (-3.0, 10, AnatomicalRelative.LEFT, -10),
-            (-3.0, -10, AnatomicalRelative.LEFT, -10),
-            (3.0, -10, AnatomicalRelative.RIGHT, 10),
-            (0.0, -10, AnatomicalRelative.RIGHT, -10),
-            (None, -10, AnatomicalRelative.RIGHT, -10),
+    def test_injection_side_and_rotation(self):
+        """Use the recorded side first, then signed ML, then the raw angle."""
+        for recorded, ml, angle, side, expected in (
+            ("Left", 3.0, 10, AnatomicalRelative.LEFT, -10),
+            ("Right", -3.0, -10, AnatomicalRelative.RIGHT, 10),
+            ("Right", 0.0, -10, AnatomicalRelative.RIGHT, 10),
+            ("Left", None, 10, AnatomicalRelative.LEFT, -10),
+            ("Select...", -3.0, 10, AnatomicalRelative.LEFT, -10),
+            (None, 3.0, -10, AnatomicalRelative.RIGHT, 10),
+            (None, 0.0, -10, None, -10),
+            (None, None, 10, None, 10),
         ):
-            with self.subTest(ml=ml, angle=angle):
+            with self.subTest(recorded=recorded, ml=ml, angle=angle):
                 data = dict(
-                    self.injection_data, ML2ndInj=ml, Inj2Angle_v2=angle
+                    self.injection_data,
+                    Hemisphere2ndInj=recorded,
+                    ML2ndInj=ml,
+                    Inj2Angle_v2=angle,
                 )
                 mapper = MappedNSBList(nsb=NSB2023List.model_validate(data))
                 info = mapper.burr_hole_info(2)
                 self.assertEqual(info.hemisphere, side)
-                transforms = mapper._map_burr_hole_transforms(
-                    angle=info.angle,
-                    ml=info.coordinate_ml,
-                    ap=info.coordinate_ap,
-                    depth=info.coordinate_depth,
+                injection = next(
+                    p
+                    for p in mapper.get_surgeries()[0].procedures
+                    if isinstance(p, BrainInjection)
                 )
-                self.assertEqual(transforms[0][1].angles, [expected, 0, 0])
+                self.assertEqual(
+                    injection.coordinates[0][1].angles, [expected, 0, 0]
+                )
 
     def test_map_burr_hole_info(self):
         """Test burr hole info compilation"""

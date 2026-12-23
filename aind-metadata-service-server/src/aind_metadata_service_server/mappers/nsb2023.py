@@ -3269,6 +3269,7 @@ class MappedNSBList:
         ap: Optional[Decimal],
         depth: Optional[Union[Decimal, List[Decimal]]],
         along_probe: bool = False,
+        hemisphere: Optional[AnatomicalRelative] = None,
     ) -> List[List[Union[Translation, Rotation]]]:
         """
         Maps transforms (translations and rotations) for a burr hole: a
@@ -3287,6 +3288,8 @@ class MappedNSBList:
         along_probe: bool
             If True, the depth runs down a probe's -Y axis (FIBER_PROBE_RSA).
             Otherwise it runs along the surgery system's +SI (inferior) axis.
+        hemisphere: Optional[AnatomicalRelative]
+            The side used for outward rotation, falling back to signed ML.
         Returns
         -------
         List[List[Union[Translation, Rotation]]]
@@ -3298,7 +3301,7 @@ class MappedNSBList:
             """Only add a rotation if an angle was provided"""
             if angle is None:
                 return [translation]
-            return [translation, outward_rotation(angle, ml)]
+            return [translation, outward_rotation(angle, ml, hemisphere)]
 
         # If all coordinates are None, return empty translation
         if ap is None and ml is None and depth is None:
@@ -3596,6 +3599,7 @@ class MappedNSBList:
                         ml=burr_hole_info.coordinate_ml,
                         ap=burr_hole_info.coordinate_ap,
                         depth=burr_hole_info.coordinate_depth,
+                        hemisphere=burr_hole_info.hemisphere,
                     )
                     if surgery_coord_system
                     else burr_hole_info.transforms
@@ -3730,6 +3734,7 @@ class MappedNSBList:
                         else None
                     ),
                     along_probe=True,
+                    hemisphere=burr_hole_info.hemisphere,
                 )
                 probe_implant_proc = ProbeImplant.model_construct(
                     implanted_device=fiber_probe,

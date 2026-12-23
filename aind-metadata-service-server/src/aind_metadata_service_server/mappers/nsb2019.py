@@ -1159,6 +1159,7 @@ class MappedNSBList:
         ap: Optional[float],
         depth: Optional[float],
         along_probe: bool = False,
+        hemisphere: Optional[AnatomicalRelative] = None,
     ) -> List[Union[Translation, Rotation]]:
         """
         Get transform: a global translation to the entry point, an optional
@@ -1174,7 +1175,7 @@ class MappedNSBList:
         transform = [Translation(translation=[ap, ml, 0])]
         # Only add a rotation if an angle was provided
         if angle is not None:
-            transform.append(outward_rotation(angle, ml))
+            transform.append(outward_rotation(angle, ml, hemisphere))
         if depth is not None:
             transform.append(
                 Translation(
@@ -1206,6 +1207,7 @@ class MappedNSBList:
                 ml=self.aind_virus_m_l,
                 ap=self.aind_virus_a_p,
                 depth=self.aind_virus_d_v,
+                hemisphere=self.aind_virus_hemisphere,
             )
             if coordinate_system_name is not None
             else None
@@ -1244,6 +1246,7 @@ class MappedNSBList:
                 ml=self.aind_ml2nd_inj,
                 ap=self.aind_ap2nd_inj,
                 depth=self.aind_dv2nd_inj,
+                hemisphere=self.aind_hemisphere2nd_inj,
             )
             if coordinate_system_name is not None
             else None
@@ -1291,6 +1294,7 @@ class MappedNSBList:
                 ml=self.aind_virus_m_l,
                 ap=self.aind_virus_a_p,
                 depth=self.aind_fiber_implant1_dv,
+                hemisphere=self.aind_virus_hemisphere,
                 along_probe=True,
             )
             probe_implants.append(
@@ -1313,6 +1317,7 @@ class MappedNSBList:
                 ml=self.aind_virus_m_l,
                 ap=self.aind_virus_a_p,
                 depth=self.aind_fiber_implant2_dv,
+                hemisphere=self.aind_hemisphere2nd_inj,
                 along_probe=True,
             )
             probe_implants.append(
