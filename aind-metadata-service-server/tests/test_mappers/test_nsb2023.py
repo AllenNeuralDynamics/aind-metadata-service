@@ -34,8 +34,9 @@ from aind_data_schema.components.surgery_procedures import (
 )
 from aind_data_schema_models.brain_atlas import BrainStructureModel
 from aind_data_schema_models.coordinates import AnatomicalRelative, Origin
-from aind_data_schema_models.mouse_anatomy import MouseAnatomy
+from aind_data_schema_models.mouse_anatomy import MouseAnatomyModel
 from aind_data_schema_models.organizations import Organization
+from aind_data_schema_models.registries import Registry
 from aind_data_schema_models.units import SizeUnit
 from aind_sharepoint_service_async_client.models.nsb2023_list import (
     NSB2023List,
@@ -2061,7 +2062,6 @@ class TestNSB2023CoordinateMapping(TestCase):
         self.assertEqual(coord_sys, CoordinateSystemLibrary.BREGMA_ARI)
 
 
-@pytest.mark.usefixtures("mock_emapa_api")
 class TestNSB2023ThermistorMapping(TestCase):
     """Tests thermistor implant mapping"""
 
@@ -2124,7 +2124,11 @@ class TestNSB2023ThermistorMapping(TestCase):
     def _assert_thermistor_coordinates(self, surgery: Surgery):
         """Check the landmark independently of the mapper constant."""
         self.assertEqual(
-            MouseAnatomy.FRONTONASAL_SUTURE,
+            MouseAnatomyModel(
+                name="frontonasal suture",
+                registry=Registry.EMAPA,
+                registry_identifier="35359",
+            ),
             surgery.global_coordinate_system.origin,
         )
         self.assertNotIn("coordinate_system", surgery.model_fields_set)

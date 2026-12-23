@@ -11,13 +11,13 @@ from aind_data_schema.components.injection_procedures import (
 )
 from aind_data_schema.components.subject_procedures import Surgery
 from aind_data_schema_models.coordinates import AnatomicalRelative
-from aind_data_schema_models.mouse_anatomy import InjectionTargets
 from aind_data_schema_models.units import TimeUnit
 from aind_sharepoint_service_async_client.models.las2020_list import (
     Las2020List,
     LASDoseroute,
 )
 
+from aind_metadata_service_server.mappers.emapa import get_injection_target
 from aind_metadata_service_server.mappers.las2020 import (
     LASProcedure,
     MappedLASList,
@@ -226,7 +226,6 @@ class TestLAS2020BasicMapping(TestCase):
                         self.assertEqual(len(materials), 1)
 
 
-@pytest.mark.usefixtures("mock_emapa_api")
 class TestLAS2020IPInjectionMapping(TestCase):
     """Tests intraperitoneal injection procedure mapping"""
 
@@ -313,11 +312,10 @@ class TestLAS2020IPInjectionMapping(TestCase):
             self.assertIsNotNone(ip_injection)
             self.assertEqual(
                 ip_injection.targeted_structure,
-                InjectionTargets.INTRAPERITONEAL,
+                get_injection_target("INTRAPERITONEAL"),
             )
 
 
-@pytest.mark.usefixtures("mock_emapa_api")
 class TestLAS2020RetroOrbitalInjectionMapping(TestCase):
     """Tests retro-orbital injection procedure mapping"""
 
@@ -402,7 +400,8 @@ class TestLAS2020RetroOrbitalInjectionMapping(TestCase):
         )
         self.assertIsNotNone(ro_injection)
         self.assertEqual(
-            ro_injection.targeted_structure, InjectionTargets.RETRO_ORBITAL
+            ro_injection.targeted_structure,
+            get_injection_target("RETRO_ORBITAL"),
         )
         self.assertIn(AnatomicalRelative.RIGHT, ro_injection.relative_position)
 
@@ -424,7 +423,6 @@ class TestLAS2020RetroOrbitalInjectionMapping(TestCase):
         )
 
 
-@pytest.mark.usefixtures("mock_emapa_api")
 class TestLAS2020SurgeryIntegration(TestCase):
     """Tests complete Surgery object creation"""
 
@@ -467,11 +465,11 @@ class TestLAS2020SurgeryIntegration(TestCase):
             self.assertEqual(len(surgery.procedures), 2)
             self.assertEqual(
                 surgery.procedures[0].targeted_structure,
-                InjectionTargets.INTRAPERITONEAL,
+                get_injection_target("INTRAPERITONEAL"),
             )
             self.assertEqual(
                 surgery.procedures[1].targeted_structure,
-                InjectionTargets.RETRO_ORBITAL,
+                get_injection_target("RETRO_ORBITAL"),
             )
 
     def test_get_surgery_no_procedures(self):
@@ -495,7 +493,7 @@ class TestLAS2020SurgeryIntegration(TestCase):
             self.assertEqual(len(surgery.procedures), 1)
             self.assertEqual(
                 surgery.procedures[0].targeted_structure,
-                InjectionTargets.INTRAPERITONEAL,
+                get_injection_target("INTRAPERITONEAL"),
             )
 
     def test_get_surgery_author_lookup_id(self):
