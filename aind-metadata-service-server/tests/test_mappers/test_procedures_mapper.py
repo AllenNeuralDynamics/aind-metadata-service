@@ -30,7 +30,6 @@ from aind_data_schema.core.procedures import (
     Procedures,
     Surgery,
 )
-from aind_data_schema_models.mouse_anatomy import InjectionTargets
 from aind_data_schema_models.specimen_procedure_types import (
     SpecimenProcedureType,
 )
@@ -51,6 +50,7 @@ from aind_smartsheet_service_async_client.models import (
     PerfusionsModel,
 )
 
+from aind_metadata_service_server.mappers.emapa import get_injection_target
 from aind_metadata_service_server.mappers.procedures import (
     ProceduresMapper,
     ProtocolNames,
@@ -65,7 +65,6 @@ RESOURCES_DIR = (
 )
 
 
-@pytest.mark.usefixtures("mock_emapa_api")
 class TestProceduresMapper(unittest.TestCase):
     """Test procedures mapper functionality"""
 
@@ -322,7 +321,9 @@ class TestProceduresMapper(unittest.TestCase):
                     notes=None,
                     procedures=[
                         Injection.model_construct(
-                            targeted_structure=InjectionTargets.RETRO_ORBITAL,
+                            targeted_structure=get_injection_target(
+                                "RETRO_ORBITAL"
+                            ),
                         )
                     ],
                 ),

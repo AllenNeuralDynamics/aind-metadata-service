@@ -37,7 +37,6 @@ from aind_data_schema.components.surgery_procedures import (
 from aind_data_schema_models.brain_atlas import BrainStructureModel, CCFv3
 from aind_data_schema_models.coordinates import AnatomicalRelative, Origin
 from aind_data_schema_models.devices import FerruleMaterial
-from aind_data_schema_models.mouse_anatomy import MouseAnatomy
 from aind_data_schema_models.organizations import Organization
 from aind_data_schema_models.units import (
     AngleUnit,
@@ -56,6 +55,7 @@ from aind_sharepoint_service_async_client.models import (
 )
 from pydantic import BaseModel, ValidationError
 
+from aind_metadata_service_server.mappers.emapa import FRONTONASAL_SUTURE
 from aind_metadata_service_server.models import IntendedMeasurementInformation
 
 
@@ -285,7 +285,7 @@ BREGMA_ARD = CoordinateSystem(
 # Coordinate system for surgeries with a thermistor implant (2 axes: AP, ML)
 FRONTNASAL_SUTURE_AR = CoordinateSystem(
     name="FRONTNASAL-SUTURE_AR",
-    origin=MouseAnatomy.FRONTONASAL_SUTURE,
+    origin=FRONTONASAL_SUTURE,
     axis_unit=SizeUnit.MM,
     axes=[
         Axis(name=AxisName.AP, direction=Direction.PA),
