@@ -6,7 +6,10 @@ from unittest.mock import MagicMock, patch
 
 from pydantic import BaseModel, ValidationError
 
-from aind_metadata_service_server.mappers.responses import map_to_response
+from aind_metadata_service_server.mappers.responses import (
+    map_to_conflict_response,
+    map_to_response,
+)
 
 
 class ExampleModel(BaseModel):
@@ -110,6 +113,28 @@ class TestResponses(unittest.TestCase):
         self.assertEqual(
             "Too many validation errors. Please validate locally.",
             response.headers["x-error-message"],
+        )
+
+    def test_map_to_conflict_response(self):
+        """Tests several models are mapped to a 409 response."""
+
+        models = [
+            ExampleModel(name="abc", id=123),
+            ExampleModel(name="def", id=123),
+        ]
+        response = map_to_conflict_response(
+            models=models, message="Multiple records found"
+        )
+        self.assertEqual(409, response.status_code)
+        self.assertEqual(
+            [
+                {"name": "abc", "id": 123, "val": "default_value"},
+                {"name": "def", "id": 123, "val": "default_value"},
+            ],
+            json.loads(response.body.decode("utf-8")),
+        )
+        self.assertEqual(
+            "Multiple records found", response.headers["x-error-message"]
         )
 
 

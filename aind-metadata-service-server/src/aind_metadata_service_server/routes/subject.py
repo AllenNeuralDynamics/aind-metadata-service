@@ -4,7 +4,10 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 
-from aind_metadata_service_server.mappers.responses import map_to_response
+from aind_metadata_service_server.mappers.responses import (
+    map_to_conflict_response,
+    map_to_response,
+)
 from aind_metadata_service_server.mappers.subject import SubjectMapper
 from aind_metadata_service_server.sessions import (
     get_labtracks_api_instance,
@@ -30,6 +33,15 @@ router = APIRouter()
         },
         404: {"description": "Not found"},
         406: {"description": "Invalid subject ID"},
+        409: {
+            "description": "More than one subject found; all are returned.",
+            "headers": {
+                "X-Error-Message": {
+                    "description": "Why the records conflict.",
+                    "schema": {"type": "string"},
+                }
+            },
+        },
     },
 )
 async def get_subject(
@@ -85,7 +97,9 @@ async def get_subject(
         raise HTTPException(status_code=404, detail="Not found")
     elif len(subjects) > 1:
         logging.error(f"Too many responses for {subject_id}!")
-        raise HTTPException(status_code=500)
+        return map_to_conflict_response(
+            subjects, "Multiple LabTracks records found for subject_id"
+        )
     else:
         return map_to_response(subjects[0])
 
