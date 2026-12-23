@@ -43,3 +43,19 @@ def map_to_response(model: Union[BaseModel, List[BaseModel]]) -> JSONResponse:
             content=content,
             headers={"X-Error-Message": errors},
         )
+
+
+def map_to_conflict_response(
+    models: List[BaseModel], message: str
+) -> JSONResponse:
+    """
+    Maps several models that match a single requested record to a 409
+    response. All the models are returned so the conflicting records can be
+    reviewed, and the message is in the headers under the 'X-Error-Message'
+    key.
+    """
+    return JSONResponse(
+        status_code=409,
+        content=[model.model_dump(mode="json") for model in models],
+        headers={"X-Error-Message": message},
+    )

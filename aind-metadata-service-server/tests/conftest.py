@@ -4,7 +4,7 @@ import json
 import os
 from pathlib import Path
 from typing import Any, Generator
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock
 
 import orcid_service_async_client.exceptions
 import pytest
@@ -33,10 +33,6 @@ from aind_metadata_service_server.sessions import (
 with (
     pytest.warns(DeprecationWarning, match="DEPTH axis"),
     pytest.warns(DeprecationWarning, match="extra keyword arguments"),
-    patch(
-        "aind_data_schema_models.mouse_anatomy.get_emapa_id",
-        side_effect={"frontonasal suture": "35359"}.get,
-    ),
 ):
     from aind_metadata_service_server.main import app
 
@@ -201,45 +197,3 @@ def mock_smartsheet_exaspim_info():
         "qc_sheet_info": [],
     }
     return ExaSPIMInfo.model_validate(exaspim_data)
-
-
-@pytest.fixture(autouse=False)
-def mock_emapa_api():
-    """
-    Fixture to mock the EMAPA ontology API calls.
-
-    This prevents tests from making actual HTTP requests to the external
-    EMAPA ontology service, which can fail if the service is down.
-
-    The fixture mocks common anatomical structures used in injection targets.
-    """
-
-    def mock_search(class_name):
-        """Mock responses for common anatomical structures."""
-        emapa_responses = {
-            "peritoneal cavity": [
-                {
-                    "iri": "http://purl.obolibrary.org/obo/EMAPA_16246",
-                    "label": "peritoneal cavity",
-                }
-            ],
-            "venous sinus": [
-                {
-                    "iri": "http://purl.obolibrary.org/obo/EMAPA_17180",
-                    "label": "venous sinus",
-                }
-            ],
-            "frontonasal suture": [
-                {
-                    "iri": "http://purl.obolibrary.org/obo/EMAPA_35359",
-                    "label": "frontonasal suture",
-                }
-            ],
-        }
-        return emapa_responses.get(class_name, [])
-
-    with patch(
-        "aind_data_schema_models.mouse_anatomy.search_emapa_exact_match",
-        side_effect=mock_search,
-    ) as mock:
-        yield mock
