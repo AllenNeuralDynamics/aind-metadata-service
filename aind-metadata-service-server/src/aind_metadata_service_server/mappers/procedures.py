@@ -1,6 +1,7 @@
 """Maps information to aind-data-schema Procedures model."""
 
 import logging
+from collections import defaultdict
 from decimal import Decimal
 from enum import Enum
 from typing import List, Optional, Union
@@ -356,6 +357,112 @@ class ProceduresMapper:
             surgeries.extend(procedures)
         return surgeries
 
+    @staticmethod
+    def _merge_ro_injections(
+        subject_procedures: List,
+        labtracks: List[Surgery],
+        las_2020: List[Surgery],
+        exaspim: List[Surgery],
+    ) -> List:
+        """
+        Merge a retro-orbital injection reported on the same date by more than
+        one of LabTracks, LAS 2020, and ExaSPIM into one injection.
+
+        The merged injection takes materials and dynamics from ExaSPIM, else
+        LAS 2020, and the eye from LAS 2020. It replaces the injection in the
+        LAS 2020 surgery, else the LabTracks one. The other copies are dropped.
+
+        Parameters
+        ----------
+        subject_procedures : List
+            All mapped subject procedures
+        labtracks : List[Surgery]
+            Surgeries mapped from LabTracks
+        las_2020 : List[Surgery]
+            Surgeries mapped from LAS 2020
+        exaspim : List[Surgery]
+            Surgeries mapped from ExaSPIM
+
+        Returns
+        -------
+        List
+            subject_procedures with merged surgeries, in the same order
+        """
+        ro_target = get_injection_target("RETRO_ORBITAL")
+
+        def ro_injections(surgery) -> List:
+            """RO injections in a surgery"""
+            return [
+                p
+                for p in (getattr(surgery, "procedures", None) or [])
+                if isinstance(p, Injection)
+                and getattr(p, "targeted_structure", None) == ro_target
+            ]
+
+        by_date = defaultdict(lambda: defaultdict(list))
+        for source, surgeries in (
+            ("labtracks", labtracks),
+            ("las_2020", las_2020),
+            ("exaspim", exaspim),
+        ):
+            for surgery in surgeries:
+                start_date = getattr(surgery, "start_date", None)
+                if start_date and ro_injections(surgery):
+                    by_date[start_date][source].append(surgery)
+
+        # Keyed by id(surgery); None drops the surgery
+        replacements = {}
+        for start_date, sources in by_date.items():
+            # Skip ambiguous dates: one source has more than one RO injection
+            if len(sources) < 2 or any(
+                len(s) > 1 or len(ro_injections(s[0])) > 1
+                for s in sources.values()
+            ):
+                continue
+            surgery = {k: v[0] for k, v in sources.items()}
+            injection = {k: ro_injections(v)[0] for k, v in surgery.items()}
+            detailed = injection.get("exaspim") or injection.get("las_2020")
+            las_injection = injection.get("las_2020")
+            fields = dict(
+                injection_materials=(
+                    getattr(detailed, "injection_materials", None)
+                    or getattr(las_injection, "injection_materials", None)
+                    or []
+                ),
+                dynamics=getattr(detailed, "dynamics", None) or [],
+                targeted_structure=ro_target,
+                relative_position=getattr(
+                    las_injection, "relative_position", None
+                ),
+            )
+            try:
+                merged = Injection(**fields)
+            except ValidationError:
+                merged = Injection.model_construct(**fields)
+
+            base_key = "las_2020" if "las_2020" in surgery else "labtracks"
+            base = surgery[base_key]
+            procedures = [
+                merged if p is injection[base_key] else p
+                for p in base.procedures
+            ]
+            for other in surgery.values():
+                replacements[id(other)] = None
+            replacements[id(base)] = base.model_copy(
+                update={"procedures": procedures}
+            )
+            logging.info(
+                f"Merged RO injection on {start_date} from "
+                f"{', '.join(sorted(surgery))}"
+            )
+
+        merged_procedures = []
+        for procedure in subject_procedures:
+            procedure = replacements.get(id(procedure), procedure)
+            if procedure is not None:
+                merged_procedures.append(procedure)
+        return merged_procedures
+
     def map_responses_to_aind_procedures(
         self, subject_id: str
     ) -> Union[Procedures, None]:
@@ -374,6 +481,9 @@ class ProceduresMapper:
         """
         subject_procedures = []
         specimen_procedures = []
+        labtracks_surgeries = []
+        las_2020_surgeries = []
+        exaspim_subject_procedures = []
         if self.labtracks_tasks:
             labtracks_surgeries = [
                 self._map_labtracks_task_to_aind_surgery(task)
@@ -494,6 +604,13 @@ class ProceduresMapper:
                 f"and {len(exaspim_specimen_procedures)} specimen procedures "
                 f"from ExaSPIM Smartsheet for {subject_id}"
             )
+
+        subject_procedures = self._merge_ro_injections(
+            subject_procedures,
+            labtracks=labtracks_surgeries,
+            las_2020=las_2020_surgeries,
+            exaspim=exaspim_subject_procedures,
+        )
 
         if not subject_procedures and not specimen_procedures:
             return None

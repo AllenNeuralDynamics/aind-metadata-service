@@ -34,6 +34,8 @@ from aind_smartsheet_service_async_client.models import (
     SampleTracking,
 )
 
+from aind_metadata_service_server.mappers.emapa import get_injection_target
+
 
 class ExaspimProceduresMapper:
     """Class to handle mapping of ExaSPIM procedures data."""
@@ -346,13 +348,69 @@ class ExaspimProceduresMapper:
 
         return None
 
+    def _get_viruses(
+        self, mouse_tracker_row: MouseTracker
+    ) -> List[tuple[ViralMaterial, Optional[date], Any]]:
+        """
+        Viral material, injection date, and raw stereotaxic volume for each
+        virus (Virus1-Virus4) named in a Mouse Tracker row.
+
+        Parameters
+        ----------
+        mouse_tracker_row : MouseTracker
+            Row from the Mouse Tracker sheet
+
+        Returns
+        -------
+        List[tuple[ViralMaterial, Optional[date], Any]]
+        """
+        viruses = []
+        for virus_num in range(1, 5):
+            prefix = f"virus{virus_num}"
+            virus_name = getattr(mouse_tracker_row, prefix)
+            if not virus_name:
+                continue
+            virus_name = virus_name.strip()
+
+            injection_date = self._parse_date(
+                getattr(mouse_tracker_row, f"{prefix}_injection_date")
+            )
+
+            virus_id = getattr(mouse_tracker_row, f"{prefix}_id")
+            if virus_id:
+                virus_id = virus_id.strip()
+
+            if virus_num == 4:
+                volume_raw = mouse_tracker_row.stereotaxic_volume_injected_nl
+            else:
+                volume_raw = getattr(
+                    mouse_tracker_row,
+                    f"{prefix}_stereotaxic_volume_injected_nl",
+                )
+
+            titer_raw = self._get_titer_for_virus(mouse_tracker_row, virus_num)
+            vm_kwargs: Dict[str, Union[str, int, Dict[str, str]]] = {
+                "name": virus_name
+            }
+            if virus_id:
+                vm_kwargs["tars_identifiers"] = {
+                    "virus_tars_id": virus_id,
+                    "prep_lot_number": virus_id,
+                }
+            if self._is_numeric(titer_raw):
+                vm_kwargs["titer"] = int(float(str(titer_raw)))
+
+            viruses.append(
+                (ViralMaterial(**vm_kwargs), injection_date, volume_raw)
+            )
+        return viruses
+
     def build_injection_surgery(
         self, mouse_tracker_row: MouseTracker
     ) -> Optional[Surgery]:
         """
-        Build a Surgery model containing Injection(s) from Mouse Tracker data.
-
-        Supports up to 4 independent viral injections (Virus1-Virus4).
+        Build a Surgery model containing stereotaxic Injection(s) from Mouse
+        Tracker data, one per virus with a stereotaxic volume.
 
         Parameters
         ----------
@@ -367,83 +425,26 @@ class ExaspimProceduresMapper:
         injection_objects: List[Injection] = []
         injection_dates: List[date] = []
 
-        for virus_num in range(1, 5):
-            prefix = f"virus{virus_num}"
-            virus_name = getattr(mouse_tracker_row, prefix)
-            if not virus_name:
+        for viral_material, injection_date, volume_raw in self._get_viruses(
+            mouse_tracker_row
+        ):
+            if not self._is_numeric(volume_raw):
                 continue
-            virus_name = virus_name.strip()
-
-            injection_date = self._parse_date(
-                getattr(mouse_tracker_row, f"{prefix}_injection_date")
-            )
+            vol = float(str(volume_raw))
+            if vol <= 0:
+                continue
             if injection_date:
                 injection_dates.append(injection_date)
-
-            virus_id = getattr(mouse_tracker_row, f"{prefix}_id")
-            if virus_id:
-                virus_id = virus_id.strip()
-
-            if virus_num == 4:
-                volume_raw = mouse_tracker_row.stereotaxic_volume_injected_nl
-            else:
-                volume_raw = getattr(
-                    mouse_tracker_row,
-                    f"{prefix}_stereotaxic_volume_injected_nl",
-                )
-
-            if not volume_raw:
-                ro_volume_raw = (
-                    mouse_tracker_row.virus_mix_total_volume_injected_ro_ul
-                )
-            else:
-                ro_volume_raw = None
-
-            titer_raw = self._get_titer_for_virus(mouse_tracker_row, virus_num)
-            vm_kwargs: Dict[str, Union[str, int, Dict[str, str]]] = {
-                "name": virus_name
-            }
-            if virus_id:
-                vm_kwargs["tars_identifiers"] = {
-                    "virus_tars_id": virus_id,
-                    "prep_lot_number": virus_id,
-                }
-            if self._is_numeric(titer_raw):
-                vm_kwargs["titer"] = int(float(str(titer_raw)))
-
-            viral_material = ViralMaterial(**vm_kwargs)
-
-            dynamics_list: List[InjectionDynamics] = []
-            if self._is_numeric(volume_raw):
-                vol = float(str(volume_raw))
-                if vol > 0:
-                    dynamics_list.append(
+            injection_objects.append(
+                Injection(
+                    injection_materials=[viral_material],
+                    dynamics=[
                         InjectionDynamics(
                             profile=InjectionProfile.BOLUS,
                             volume=vol,
                             volume_unit=VolumeUnit.NL,
                         )
-                    )
-            elif self._is_numeric(ro_volume_raw):
-                # RO volume is in µL — convert to nL
-                vol_ul = float(str(ro_volume_raw))
-                if vol_ul > 0:
-                    vol_nl = vol_ul * 1000.0
-                    dynamics_list.append(
-                        InjectionDynamics(
-                            profile=InjectionProfile.BOLUS,
-                            volume=vol_nl,
-                            volume_unit=VolumeUnit.NL,
-                        )
-                    )
-
-            if not dynamics_list:
-                continue
-
-            injection_objects.append(
-                Injection(
-                    injection_materials=[viral_material],
-                    dynamics=dynamics_list,
+                    ],
                 )
             )
 
@@ -455,6 +456,64 @@ class ExaspimProceduresMapper:
         return Surgery(
             start_date=surgery_date,
             procedures=injection_objects,
+        )
+
+    def build_ro_injection_surgery(
+        self, mouse_tracker_row: MouseTracker
+    ) -> Optional[Surgery]:
+        """
+        Build a Surgery model with one retro-orbital Injection of the virus
+        mix: the viruses without a stereotaxic volume.
+
+        Parameters
+        ----------
+        mouse_tracker_row : MouseTracker
+            Row from the Mouse Tracker sheet
+
+        Returns
+        -------
+        Optional[Surgery]
+            Surgery model instance or None if no RO injection found
+        """
+        ro_volume_raw = mouse_tracker_row.virus_mix_total_volume_injected_ro_ul
+        if not self._is_numeric(ro_volume_raw):
+            return None
+        # RO volume is in µL — convert to nL
+        vol_nl = float(str(ro_volume_raw)) * 1000.0
+        if vol_nl <= 0:
+            return None
+
+        materials: List[ViralMaterial] = []
+        injection_dates: List[date] = []
+        for viral_material, injection_date, volume_raw in self._get_viruses(
+            mouse_tracker_row
+        ):
+            if volume_raw:
+                continue
+            materials.append(viral_material)
+            if injection_date:
+                injection_dates.append(injection_date)
+
+        if not materials:
+            return None
+
+        surgery_date = min(injection_dates) if injection_dates else None
+
+        return Surgery(
+            start_date=surgery_date,
+            procedures=[
+                Injection(
+                    injection_materials=materials,
+                    dynamics=[
+                        InjectionDynamics(
+                            profile=InjectionProfile.BOLUS,
+                            volume=vol_nl,
+                            volume_unit=VolumeUnit.NL,
+                        )
+                    ],
+                    targeted_structure=get_injection_target("RETRO_ORBITAL"),
+                )
+            ],
         )
 
     def build_delipidation(
@@ -966,11 +1025,12 @@ class ExaspimProceduresMapper:
         specimen_procedures: List[SpecimenProcedure] = []
 
         if self.mouse_tracker_info:
-            injection_surgery = self.build_injection_surgery(
-                self.mouse_tracker_info[0]
-            )
-            if injection_surgery:
-                subject_procedures.append(injection_surgery)
+            for injection_surgery in (
+                self.build_injection_surgery(self.mouse_tracker_info[0]),
+                self.build_ro_injection_surgery(self.mouse_tracker_info[0]),
+            ):
+                if injection_surgery:
+                    subject_procedures.append(injection_surgery)
 
         imaging_start_date = None
         if self.imaging_queue_info:

@@ -30,6 +30,7 @@ from aind_data_schema.core.procedures import (
     Procedures,
     Surgery,
 )
+from aind_data_schema_models.coordinates import AnatomicalRelative
 from aind_data_schema_models.specimen_procedure_types import (
     SpecimenProcedureType,
 )
@@ -47,10 +48,14 @@ from aind_sharepoint_service_async_client.models import (
 )
 from aind_smartsheet_service_async_client.models import (
     ExaSPIMInfo,
+    MouseTracker,
     PerfusionsModel,
 )
 
 from aind_metadata_service_server.mappers.emapa import get_injection_target
+from aind_metadata_service_server.mappers.exaspim_procedures import (
+    ExaspimProceduresMapper,
+)
 from aind_metadata_service_server.mappers.procedures import (
     ProceduresMapper,
     ProtocolNames,
@@ -1012,6 +1017,188 @@ class TestProceduresMapper(unittest.TestCase):
         self.assertIn("Existing note", merged.notes)
         self.assertIn("Overview protocol: dx.doi.org/overview", merged.notes)
         self.assertIn(";", merged.notes)
+
+
+class TestMergeROInjections(unittest.TestCase):
+    """Tests merging RO injections reported by more than one source"""
+
+    RO = get_injection_target("RETRO_ORBITAL")
+    IP = get_injection_target("INTRAPERITONEAL")
+    DAY = date(2023, 6, 12)
+
+    def labtracks(self, start_date=DAY):
+        """Surgery like the LabTracks RO mapping"""
+        return Surgery.model_construct(
+            start_date=start_date,
+            experimenters=["1234"],
+            procedures=[Injection.model_construct(targeted_structure=self.RO)],
+        )
+
+    def las(self, start_date=DAY, ro=True, ip=False):
+        """Surgery like the LAS 2020 mapping"""
+        procedures = []
+        if ip:
+            procedures.append(
+                Injection.model_construct(targeted_structure=self.IP)
+            )
+        if ro:
+            procedures.append(
+                Injection.model_construct(
+                    targeted_structure=self.RO,
+                    injection_materials=[],
+                    dynamics=[
+                        InjectionDynamics.model_construct(
+                            profile="Bolus", volume=None, volume_unit="µL"
+                        )
+                    ],
+                    relative_position=[AnatomicalRelative.LEFT],
+                )
+            )
+        return Surgery.model_construct(
+            start_date=start_date,
+            experimenters=["LAS"],
+            ethics_review_id="2115",
+            procedures=procedures,
+        )
+
+    def exaspim(self, start_date=DAY):
+        """Surgery from the ExaSPIM RO mapping"""
+        tracker = MouseTracker.model_validate(
+            {
+                "num": 1,
+                "virus_mix_total_volume_injected_ro_ul": "100",
+                "virus1": "Ef1a-fDOI-eGFP PHP.eB",
+                "virus1_id": "VT1612g",
+                "virus1_injection_date": start_date.isoformat(),
+                "virus2": "CAG-FLEX-tdTom PHP.eB",
+                "virus2_id": "v162851",
+                "virus2_injection_date": start_date.isoformat(),
+            }
+        )
+        return ExaspimProceduresMapper().build_ro_injection_surgery(tracker)
+
+    @staticmethod
+    def merge(labtracks=(), las_2020=(), exaspim=(), others=()):
+        """Run the merge on surgeries listed in mapping order"""
+        procedures = [*labtracks, *las_2020, *others, *exaspim]
+        return ProceduresMapper._merge_ro_injections(
+            procedures,
+            labtracks=list(labtracks),
+            las_2020=list(las_2020),
+            exaspim=list(exaspim),
+        )
+
+    def test_labtracks_and_las(self):
+        """Tests the LAS 2020 surgery is kept with the eye"""
+        las = self.las()
+        with self.assertLogs(level="INFO"):
+            merged = self.merge(labtracks=[self.labtracks()], las_2020=[las])
+        self.assertEqual(1, len(merged))
+        self.assertEqual("2115", merged[0].ethics_review_id)
+        injection = merged[0].procedures[0]
+        self.assertEqual(self.RO, injection.targeted_structure)
+        self.assertEqual(
+            [AnatomicalRelative.LEFT], injection.relative_position
+        )
+        # The input surgery is not changed
+        self.assertIsNot(las, merged[0])
+
+    def test_all_three_sources(self):
+        """Tests ExaSPIM materials and volume fill in the LAS surgery"""
+        merged = self.merge(
+            labtracks=[self.labtracks()],
+            las_2020=[self.las()],
+            exaspim=[self.exaspim()],
+        )
+        self.assertEqual(1, len(merged))
+        self.assertEqual("2115", merged[0].ethics_review_id)
+        injection = merged[0].procedures[0]
+        self.assertIsInstance(injection, Injection)
+        self.assertEqual(
+            ["VT1612g", "v162851"],
+            [
+                m.tars_identifiers.virus_tars_id
+                for m in injection.injection_materials
+            ],
+        )
+        self.assertEqual(1, len(injection.dynamics))
+        self.assertEqual(100000.0, injection.dynamics[0].volume)
+        self.assertEqual(
+            [AnatomicalRelative.LEFT], injection.relative_position
+        )
+
+    def test_labtracks_and_exaspim(self):
+        """Tests the LabTracks surgery is kept with ExaSPIM details"""
+        merged = self.merge(
+            labtracks=[self.labtracks()], exaspim=[self.exaspim()]
+        )
+        self.assertEqual(1, len(merged))
+        self.assertEqual(["1234"], merged[0].experimenters)
+        injection = merged[0].procedures[0]
+        self.assertEqual(2, len(injection.injection_materials))
+        self.assertIsNone(injection.relative_position)
+
+    def test_las_ip_and_ro_kept_together(self):
+        """Tests only the RO injection in a LAS surgery is replaced"""
+        merged = self.merge(
+            labtracks=[self.labtracks()],
+            las_2020=[self.las(ip=True)],
+            exaspim=[self.exaspim()],
+        )
+        self.assertEqual(1, len(merged))
+        ip, ro = merged[0].procedures
+        self.assertEqual(self.IP, ip.targeted_structure)
+        self.assertEqual(2, len(ro.injection_materials))
+
+    def test_not_merged(self):
+        """Tests surgeries that don't match are returned unchanged"""
+        perfusion = Surgery.model_construct(
+            start_date=self.DAY, procedures=[Perfusion.model_construct()]
+        )
+        cases = {
+            "same-day IP and RO": dict(
+                labtracks=[self.labtracks()],
+                las_2020=[self.las(ro=False, ip=True)],
+            ),
+            "different dates": dict(
+                labtracks=[self.labtracks(date(2023, 6, 13))],
+                las_2020=[self.las()],
+                exaspim=[self.exaspim(date(2023, 6, 14))],
+            ),
+            "two LabTracks RO injections": dict(
+                labtracks=[self.labtracks(), self.labtracks()],
+                las_2020=[self.las()],
+            ),
+            "one source only": dict(
+                exaspim=[self.exaspim()], others=[perfusion]
+            ),
+        }
+        for name, kwargs in cases.items():
+            with self.subTest(name):
+                expected = [
+                    *kwargs.get("labtracks", []),
+                    *kwargs.get("las_2020", []),
+                    *kwargs.get("others", []),
+                    *kwargs.get("exaspim", []),
+                ]
+                merged = self.merge(**kwargs)
+                self.assertEqual(len(expected), len(merged))
+                for e, m in zip(expected, merged):
+                    self.assertIs(e, m)
+
+    def test_order_is_kept(self):
+        """Tests other procedures keep their place"""
+        perfusion = Surgery.model_construct(
+            start_date=self.DAY, procedures=[Perfusion.model_construct()]
+        )
+        merged = self.merge(
+            labtracks=[self.labtracks()],
+            las_2020=[self.las()],
+            others=[perfusion],
+        )
+        self.assertEqual(2, len(merged))
+        self.assertEqual("2115", merged[0].ethics_review_id)
+        self.assertIs(perfusion, merged[1])
 
 
 if __name__ == "__main__":
