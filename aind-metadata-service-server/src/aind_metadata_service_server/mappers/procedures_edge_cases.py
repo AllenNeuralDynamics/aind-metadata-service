@@ -11,8 +11,33 @@ from typing import List
 DUPLICATE_NSB_SUBJECTS = {
     # Also in NSB 2023, which has the burr angle as well
     "NSB2019": {"661790", "661792", "661793"},
-    # Identical rows are also in NSB Present
-    "NSB2023": {"758901", "758905"},
+    # Also in NSB Present: identical, or differing only by the "Sx-NN "
+    # prefix on the Procedure option
+    "NSB2023": {
+        "697582",
+        "709327",
+        "709950",
+        "710125",
+        "710196",
+        "713524",
+        "713667",
+        "715606",
+        "715607",
+        "716436",
+        "717377",
+        "717487",
+        "758520",
+        "758901",
+        "758905",
+        "760331",
+        "767538",
+        "769907",
+        "769938",
+        "776263",
+        "779248",
+        "781332",
+        "781333",
+    },
 }
 
 

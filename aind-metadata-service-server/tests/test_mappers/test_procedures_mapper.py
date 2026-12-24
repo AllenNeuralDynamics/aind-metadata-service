@@ -519,6 +519,62 @@ class TestProceduresMapper(unittest.TestCase):
                 ProceduresMapper.get_virus_strains(procedures4), []
             )
 
+    def test_tars_lookup_uses_prep_lot_number(self):
+        """Tests materials named by construct are looked up by prep lot"""
+        exaspim_material = ViralMaterial(
+            name="Ef1a-fDOI-eGFP PHP.eB",
+            tars_identifiers=TarsVirusIdentifiers(
+                virus_tars_id="VT1612g", prep_lot_number=" VT1612g"
+            ),
+            titer=135000000000000,
+        )
+        las_material = ViralMaterial.model_construct(name="12345")
+        procedures = Procedures.model_construct(
+            subject_id="000000",
+            subject_procedures=[
+                Surgery.model_construct(
+                    procedures=[
+                        Injection.model_construct(
+                            injection_materials=[
+                                exaspim_material,
+                                las_material,
+                            ]
+                        )
+                    ]
+                )
+            ],
+        )
+        self.assertEqual(
+            ["VT1612g", "12345"],
+            ProceduresMapper.get_virus_strains(procedures),
+        )
+
+        tars_info = ViralMaterialInformation(
+            name="rAAV-Ef1a-fDOI-eGFP",
+            tars_identifiers=TarsVirusIdentifiers(
+                virus_tars_id="AiV456",
+                plasmid_tars_alias=["AiP123"],
+                prep_lot_number="VT1612g",
+                prep_date=date(2023, 12, 15),
+            ),
+        )
+        mapper = ProceduresMapper()
+        updated = mapper.integrate_injection_materials_into_aind_procedures(
+            procedures, {"VT1612g": tars_info}
+        )
+        material, unchanged = (
+            updated.subject_procedures[0].procedures[0].injection_materials
+        )
+        self.assertEqual("rAAV-Ef1a-fDOI-eGFP", material.name)
+        self.assertEqual(
+            ["AiP123"], material.tars_identifiers.plasmid_tars_alias
+        )
+        self.assertEqual(
+            date(2023, 12, 15), material.tars_identifiers.prep_date
+        )
+        self.assertEqual(135000000000000, material.titer)
+        self.assertIs(las_material, unchanged)
+
     def test_integrate_injection_materials(self):
         """Tests injection materials are integrated into procedures"""
         tars_material = ViralMaterialInformation(
@@ -1075,7 +1131,9 @@ class TestMergeROInjections(unittest.TestCase):
                 "virus2_injection_date": start_date.isoformat(),
             }
         )
-        return ExaspimProceduresMapper().build_ro_injection_surgery(tracker)
+        return ExaspimProceduresMapper().build_ro_injection_surgeries(tracker)[
+            0
+        ]
 
     @staticmethod
     def merge(labtracks=(), las_2020=(), exaspim=(), others=()):
@@ -1137,6 +1195,35 @@ class TestMergeROInjections(unittest.TestCase):
         injection = merged[0].procedures[0]
         self.assertEqual(2, len(injection.injection_materials))
         self.assertIsNone(injection.relative_position)
+
+    def test_exaspim_viruses_on_two_dates(self):
+        """Tests each ExaSPIM RO date merges with its own LabTracks task"""
+        later = date(2023, 6, 26)
+        tracker = MouseTracker.model_validate(
+            {
+                "num": 1,
+                "virus_mix_total_volume_injected_ro_ul": "100",
+                "virus1": "Ef1a-fDOI-eGFP PHP.eB",
+                "virus1_injection_date": self.DAY.isoformat(),
+                "virus2": "CAG-FLEX-tdTom PHP.eB",
+                "virus2_injection_date": later.isoformat(),
+            }
+        )
+        exaspim = ExaspimProceduresMapper().build_ro_injection_surgeries(
+            tracker
+        )
+        merged = self.merge(
+            labtracks=[self.labtracks(), self.labtracks(later)],
+            exaspim=exaspim,
+        )
+        self.assertEqual([self.DAY, later], [s.start_date for s in merged])
+        self.assertEqual(
+            [["Ef1a-fDOI-eGFP PHP.eB"], ["CAG-FLEX-tdTom PHP.eB"]],
+            [
+                [m.name for m in s.procedures[0].injection_materials]
+                for s in merged
+            ],
+        )
 
     def test_las_ip_and_ro_kept_together(self):
         """Tests only the RO injection in a LAS surgery is replaced"""

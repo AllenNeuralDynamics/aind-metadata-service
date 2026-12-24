@@ -458,12 +458,14 @@ class ExaspimProceduresMapper:
             procedures=injection_objects,
         )
 
-    def build_ro_injection_surgery(
+    def build_ro_injection_surgeries(
         self, mouse_tracker_row: MouseTracker
-    ) -> Optional[Surgery]:
+    ) -> List[Surgery]:
         """
-        Build a Surgery model with one retro-orbital Injection of the virus
-        mix: the viruses without a stereotaxic volume.
+        Build one Surgery per injection date, each with one retro-orbital
+        Injection of the viruses without a stereotaxic volume. Each injection
+        gets the row's virus mix volume. Viruses without a date go with the
+        earliest date.
 
         Parameters
         ----------
@@ -472,49 +474,56 @@ class ExaspimProceduresMapper:
 
         Returns
         -------
-        Optional[Surgery]
-            Surgery model instance or None if no RO injection found
+        List[Surgery]
+            Surgery model instances, empty if no RO injection found
         """
         ro_volume_raw = mouse_tracker_row.virus_mix_total_volume_injected_ro_ul
         if not self._is_numeric(ro_volume_raw):
-            return None
+            return []
         # RO volume is in µL — convert to nL
         vol_nl = float(str(ro_volume_raw)) * 1000.0
         if vol_nl <= 0:
-            return None
+            return []
 
-        materials: List[ViralMaterial] = []
-        injection_dates: List[date] = []
-        for viral_material, injection_date, volume_raw in self._get_viruses(
-            mouse_tracker_row
-        ):
-            if volume_raw:
-                continue
-            materials.append(viral_material)
-            if injection_date:
-                injection_dates.append(injection_date)
+        viruses = [
+            (viral_material, injection_date)
+            for viral_material, injection_date, volume_raw in (
+                self._get_viruses(mouse_tracker_row)
+            )
+            if not volume_raw
+        ]
+        dates = sorted({d for _, d in viruses if d})
+        earliest = dates[0] if dates else None
+        materials_by_date: Dict[Optional[date], List[ViralMaterial]] = {
+            d: [] for d in dates or [None]
+        }
+        for viral_material, injection_date in viruses:
+            materials_by_date[injection_date or earliest].append(
+                viral_material
+            )
 
-        if not materials:
-            return None
-
-        surgery_date = min(injection_dates) if injection_dates else None
-
-        return Surgery(
-            start_date=surgery_date,
-            procedures=[
-                Injection(
-                    injection_materials=materials,
-                    dynamics=[
-                        InjectionDynamics(
-                            profile=InjectionProfile.BOLUS,
-                            volume=vol_nl,
-                            volume_unit=VolumeUnit.NL,
-                        )
-                    ],
-                    targeted_structure=get_injection_target("RETRO_ORBITAL"),
-                )
-            ],
-        )
+        return [
+            Surgery(
+                start_date=surgery_date,
+                procedures=[
+                    Injection(
+                        injection_materials=materials,
+                        dynamics=[
+                            InjectionDynamics(
+                                profile=InjectionProfile.BOLUS,
+                                volume=vol_nl,
+                                volume_unit=VolumeUnit.NL,
+                            )
+                        ],
+                        targeted_structure=get_injection_target(
+                            "RETRO_ORBITAL"
+                        ),
+                    )
+                ],
+            )
+            for surgery_date, materials in materials_by_date.items()
+            if materials
+        ]
 
     def build_delipidation(
         self,
@@ -1025,12 +1034,11 @@ class ExaspimProceduresMapper:
         specimen_procedures: List[SpecimenProcedure] = []
 
         if self.mouse_tracker_info:
-            for injection_surgery in (
-                self.build_injection_surgery(self.mouse_tracker_info[0]),
-                self.build_ro_injection_surgery(self.mouse_tracker_info[0]),
-            ):
-                if injection_surgery:
-                    subject_procedures.append(injection_surgery)
+            row = self.mouse_tracker_info[0]
+            injection_surgery = self.build_injection_surgery(row)
+            if injection_surgery:
+                subject_procedures.append(injection_surgery)
+            subject_procedures.extend(self.build_ro_injection_surgeries(row))
 
         imaging_start_date = None
         if self.imaging_queue_info:

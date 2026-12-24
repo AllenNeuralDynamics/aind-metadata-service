@@ -743,6 +743,20 @@ class ProceduresMapper:
         return procedures
 
     @staticmethod
+    def _tars_lookup_key(material) -> Optional[str]:
+        """
+        Prep lot to look up in TARS: tars_identifiers.prep_lot_number, else
+        the name, which some sources (e.g. LAS 2020) set to the lot.
+        """
+        lot = getattr(
+            getattr(material, "tars_identifiers", None),
+            "prep_lot_number",
+            None,
+        )
+        key = lot or getattr(material, "name", None)
+        return key.strip() if key else None
+
+    @staticmethod
     def get_virus_strains(procedures: Procedures) -> List:
         """
         Iterates through procedures response and creates list of
@@ -763,11 +777,10 @@ class ProceduresMapper:
                     and procedure.injection_materials
                 ):
                     virus_strains = [
-                        getattr(material, "name").strip()
+                        ProceduresMapper._tars_lookup_key(material)
                         for material in procedure.injection_materials
-                        if getattr(material, "name", None)
                     ]
-                    viruses.extend(virus_strains)
+                    viruses.extend(v for v in virus_strains if v)
         return viruses
 
     @staticmethod
@@ -790,10 +803,13 @@ class ProceduresMapper:
                     for idx, injection_material in enumerate(
                         procedure.injection_materials
                     ):
-                        if isinstance(
-                            injection_material, ViralMaterial
-                        ) and getattr(injection_material, "name", None):
-                            virus_strain = injection_material.name.strip()
+                        virus_strain = ProceduresMapper._tars_lookup_key(
+                            injection_material
+                        )
+                        if (
+                            isinstance(injection_material, ViralMaterial)
+                            and virus_strain
+                        ):
                             viral_info = tars_mapping.get(virus_strain)
                             if viral_info:
                                 info_dict = viral_info.model_dump()
