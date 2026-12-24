@@ -35,6 +35,7 @@ from aind_smartsheet_service_async_client.models import (
     SampleTracking,
 )
 
+from aind_metadata_service_server.mappers.emapa import get_injection_target
 from aind_metadata_service_server.mappers.exaspim_procedures import (
     ExaspimProceduresMapper,
 )
@@ -334,24 +335,85 @@ class TestExaspimInjectionSurgery(TestCase):
         cls.mouse_tracker = MouseTracker.model_validate(cls.mouse_tracker_data)
         cls.mapper = ExaspimProceduresMapper()
 
-    def test_build_injection_surgery(self):
-        """Test complete injection surgery building"""
-        surgery = self.mapper.build_injection_surgery(self.mouse_tracker)
+    def ro_surgery(self, tracker):
+        """The single RO surgery built from a tracker row"""
+        surgeries = self.mapper.build_ro_injection_surgeries(tracker)
+        self.assertEqual(len(surgeries), 1)
+        return surgeries[0]
 
-        self.assertIsNotNone(surgery)
+    def test_build_ro_injection_surgeries(self):
+        """Test the virus mix is one RO injection"""
+        surgery = self.ro_surgery(self.mouse_tracker)
+
         self.assertIsInstance(surgery, Surgery)
         self.assertEqual(surgery.start_date, date(2023, 3, 31))
-        self.assertEqual(len(surgery.procedures), 2)
+        self.assertEqual(len(surgery.procedures), 1)
+        self.assertEqual(
+            surgery.procedures[0].targeted_structure,
+            get_injection_target("RETRO_ORBITAL"),
+        )
+        # RO-only rows have no stereotaxic injections
+        self.assertIsNone(
+            self.mapper.build_injection_surgery(self.mouse_tracker)
+        )
+
+    def test_ro_viruses_on_different_dates(self):
+        """Test RO viruses injected on different dates are split by date"""
+        tracker = self.mouse_tracker.model_copy(
+            update={
+                "virus2_injection_date": "2023-04-14",
+                "virus3": "AAV-Test",
+                "virus3_injection_date": "2023-04-14",
+            }
+        )
+        surgeries = self.mapper.build_ro_injection_surgeries(tracker)
+
+        self.assertEqual(
+            [date(2023, 3, 31), date(2023, 4, 14)],
+            [s.start_date for s in surgeries],
+        )
+        self.assertEqual(
+            [["Ef1a-fDOI-eGFP PHP.eB"], ["CAG-FLEX-tdTom PHP.eB", "AAV-Test"]],
+            [
+                [m.name for m in s.procedures[0].injection_materials]
+                for s in surgeries
+            ],
+        )
+        for surgery in surgeries:
+            self.assertEqual(
+                100000.0, surgery.procedures[0].dynamics[0].volume
+            )
+
+    def test_ro_virus_without_date_uses_earliest(self):
+        """Test an undated RO virus goes with the earliest date"""
+        tracker = self.mouse_tracker.model_copy(
+            update={
+                "virus1_injection_date": None,
+                "virus2_injection_date": "2023-04-14",
+                "virus3": "AAV-Test",
+                "virus3_injection_date": "2023-04-21",
+            }
+        )
+        surgeries = self.mapper.build_ro_injection_surgeries(tracker)
+
+        self.assertEqual(
+            [date(2023, 4, 14), date(2023, 4, 21)],
+            [s.start_date for s in surgeries],
+        )
+        self.assertEqual(
+            ["Ef1a-fDOI-eGFP PHP.eB", "CAG-FLEX-tdTom PHP.eB"],
+            [m.name for m in surgeries[0].procedures[0].injection_materials],
+        )
 
     def test_injection_materials(self):
         """Test injection materials are created correctly"""
-        surgery = self.mapper.build_injection_surgery(self.mouse_tracker)
+        surgery = self.ro_surgery(self.mouse_tracker)
 
-        injection1 = surgery.procedures[0]
-        self.assertIsInstance(injection1, Injection)
-        self.assertEqual(len(injection1.injection_materials), 1)
+        injection = surgery.procedures[0]
+        self.assertIsInstance(injection, Injection)
+        self.assertEqual(len(injection.injection_materials), 2)
 
-        material1 = injection1.injection_materials[0]
+        material1 = injection.injection_materials[0]
         self.assertIsInstance(material1, ViralMaterial)
         self.assertEqual(material1.name, "Ef1a-fDOI-eGFP PHP.eB")
         self.assertIsNotNone(material1.tars_identifiers)
@@ -359,30 +421,86 @@ class TestExaspimInjectionSurgery(TestCase):
 
     def test_injection_titer_priority(self):
         """Test titer uses correct priority (effective over stock)"""
-        surgery = self.mapper.build_injection_surgery(self.mouse_tracker)
+        surgery = self.ro_surgery(self.mouse_tracker)
 
-        injection2 = surgery.procedures[1]
-        material2 = injection2.injection_materials[0]
+        material2 = surgery.procedures[0].injection_materials[1]
         self.assertEqual(material2.titer, 200000000000)
 
     def test_injection_dynamics_ro_volume(self):
-        """Test injection dynamics for RO injection"""
-        surgery = self.mapper.build_injection_surgery(self.mouse_tracker)
+        """Test the RO mix volume is recorded once"""
+        surgery = self.ro_surgery(self.mouse_tracker)
 
-        injection1 = surgery.procedures[0]
-        self.assertEqual(len(injection1.dynamics), 1)
+        injection = surgery.procedures[0]
+        self.assertEqual(len(injection.dynamics), 1)
 
-        dynamics = injection1.dynamics[0]
+        dynamics = injection.dynamics[0]
         self.assertIsInstance(dynamics, InjectionDynamics)
         self.assertEqual(dynamics.profile, InjectionProfile.BOLUS)
         self.assertEqual(dynamics.volume, 100000.0)
         self.assertEqual(dynamics.volume_unit, VolumeUnit.NL)
+
+    def test_ro_injection_surgery_without_volume(self):
+        """Test returns no surgeries without a positive RO volume"""
+        for volume in [None, "", "N/A", "0"]:
+            tracker = self.mouse_tracker.model_copy(
+                update={"virus_mix_total_volume_injected_ro_ul": volume}
+            )
+            self.assertEqual(
+                [], self.mapper.build_ro_injection_surgeries(tracker)
+            )
+
+    def test_stereotaxic_and_ro_viruses_are_split(self):
+        """Test a row with both kinds gives two surgeries"""
+        tracker = self.mouse_tracker.model_copy(
+            update={
+                "virus1_stereotaxic_volume_injected_nl": "500",
+                "virus2_injection_date": "2023-04-07",
+            }
+        )
+        stereotaxic = self.mapper.build_injection_surgery(tracker)
+        ro = self.ro_surgery(tracker)
+
+        self.assertEqual(stereotaxic.start_date, date(2023, 3, 31))
+        self.assertEqual(len(stereotaxic.procedures), 1)
+        self.assertIsNone(stereotaxic.procedures[0].targeted_structure)
+        self.assertEqual(
+            stereotaxic.procedures[0].injection_materials[0].name,
+            "Ef1a-fDOI-eGFP PHP.eB",
+        )
+        self.assertEqual(ro.start_date, date(2023, 4, 7))
+        self.assertEqual(
+            [m.name for m in ro.procedures[0].injection_materials],
+            ["CAG-FLEX-tdTom PHP.eB"],
+        )
+        mapper = ExaspimProceduresMapper(
+            exaspim_info=ExaSPIMInfo.model_construct(
+                mouse_tracker_info=[tracker],
+                sample_tracking_info=[],
+                imaging_queue_info=[],
+                qc_sheet_info=[],
+            )
+        )
+        subject_procedures, _ = mapper.map_to_exaspim_procedures("1")
+        self.assertEqual([stereotaxic, ro], subject_procedures)
+
+    def test_ro_injection_surgery_all_stereotaxic(self):
+        """Test returns no RO surgeries when every virus is stereotaxic"""
+        tracker = self.mouse_tracker.model_copy(
+            update={
+                "virus1_stereotaxic_volume_injected_nl": "500",
+                "virus2_stereotaxic_volume_injected_nl": "500",
+            }
+        )
+        self.assertEqual([], self.mapper.build_ro_injection_surgeries(tracker))
 
     def test_injection_surgery_no_viruses(self):
         """Test returns None when no viruses present"""
         empty_tracker = MouseTracker.model_validate({"num": 1})
         result = self.mapper.build_injection_surgery(empty_tracker)
         self.assertIsNone(result)
+        self.assertEqual(
+            [], self.mapper.build_ro_injection_surgeries(empty_tracker)
+        )
 
     def test_injection_surgery_stereotaxic_volume(self):
         """Test injection with stereotaxic volume"""
@@ -944,10 +1062,9 @@ class TestExaspimFullIntegration(TestCase):
         self.assertEqual(len(subject_procs), 1)
         surgery = subject_procs[0]
         self.assertIsInstance(surgery, Surgery)
-        self.assertEqual(len(surgery.procedures), 2)
-        self.assertTrue(
-            all(isinstance(p, Injection) for p in surgery.procedures)
-        )
+        self.assertEqual(len(surgery.procedures), 1)
+        self.assertIsInstance(surgery.procedures[0], Injection)
+        self.assertEqual(len(surgery.procedures[0].injection_materials), 2)
 
     def test_specimen_procedures_count(self):
         """Test correct number of specimen procedures"""
