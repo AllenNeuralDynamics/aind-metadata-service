@@ -56,6 +56,9 @@ from aind_metadata_service_server.mappers.nsb2023 import (
     MappedNSBList as MappedNSB2023,
 )
 from aind_metadata_service_server.mappers.perfusion import PerfusionMapper
+from aind_metadata_service_server.mappers.procedures_edge_cases import (
+    skip_duplicate_nsb_rows,
+)
 from aind_metadata_service_server.mappers.specimen_procedures import (
     SpecimenProcedureMapper,
 )
@@ -396,10 +399,16 @@ class ProceduresMapper:
                 f"Found {len(las_2020_surgeries)} surgeries "
                 f"from LAS2020 for {subject_id}"
             )
-        if self.nsb_2019:
+        nsb_2019 = skip_duplicate_nsb_rows(
+            "NSB2019", subject_id, self.nsb_2019
+        )
+        nsb_2023 = skip_duplicate_nsb_rows(
+            "NSB2023", subject_id, self.nsb_2023
+        )
+        if nsb_2019:
             nsb_2019_surgeries = (
                 self.map_sharepoint_response_to_aind_surgeries(
-                    response=self.nsb_2019,
+                    response=nsb_2019,
                     mapper_cls=MappedNSB2019,
                 )
             )
@@ -408,10 +417,10 @@ class ProceduresMapper:
                 f"Found {len(nsb_2019_surgeries)} surgeries "
                 f"from NSB2019 for {subject_id}"
             )
-        if self.nsb_2023:
+        if nsb_2023:
             nsb_2023_surgeries = (
                 self.map_sharepoint_response_to_aind_surgeries(
-                    response=self.nsb_2023,
+                    response=nsb_2023,
                     mapper_cls=MappedNSB2023,
                 )
             )

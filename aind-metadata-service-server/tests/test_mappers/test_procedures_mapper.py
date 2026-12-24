@@ -371,6 +371,52 @@ class TestProceduresMapper(unittest.TestCase):
         procedures = mapper.map_responses_to_aind_procedures("0")
         self.assertIsNone(procedures)
 
+    def test_map_responses_skips_duplicate_nsb_rows(self):
+        """Test rows duplicated in a newer NSB list are skipped"""
+        mapper = ProceduresMapper(
+            nsb_2019=self.nsb2019,
+            nsb_2023=self.nsb_2023,
+            nsb_present=self.nsb_2023,
+        )
+        nsb_2019_only = ProceduresMapper(nsb_2019=self.nsb2019)
+        nsb_2023_only = ProceduresMapper(nsb_2023=self.nsb_2023)
+        with (
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
+            n_2019 = len(
+                nsb_2019_only.map_responses_to_aind_procedures(
+                    "115977"
+                ).subject_procedures
+            )
+            n_2023 = len(
+                nsb_2023_only.map_responses_to_aind_procedures(
+                    "115977"
+                ).subject_procedures
+            )
+            n_all = len(
+                mapper.map_responses_to_aind_procedures(
+                    "115977"
+                ).subject_procedures
+            )
+            # 661790 is in NSB 2019 and NSB 2023
+            n_skip_2019 = len(
+                mapper.map_responses_to_aind_procedures(
+                    "661790"
+                ).subject_procedures
+            )
+            # 758901 is in NSB 2023 and NSB Present
+            n_skip_2023 = len(
+                mapper.map_responses_to_aind_procedures(
+                    "758901"
+                ).subject_procedures
+            )
+        self.assertEqual(n_all, n_2019 + 2 * n_2023)
+        self.assertEqual(n_skip_2019, 2 * n_2023)
+        self.assertEqual(n_skip_2023, n_2019 + n_2023)
+
     def test_map_responses_with_exaspim(self):
         """Test mapping with ExaSPIM data"""
         mapper = ProceduresMapper(
