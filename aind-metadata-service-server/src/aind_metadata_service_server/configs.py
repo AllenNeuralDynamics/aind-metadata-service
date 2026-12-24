@@ -1,8 +1,6 @@
 """Module for settings to connect to backend"""
 
-from typing import Optional
-
-from pydantic import Field, HttpUrl, RedisDsn
+from pydantic import Field, HttpUrl
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -41,12 +39,6 @@ class Settings(BaseSettings):
     )
     orcid_host: HttpUrl = Field(
         ..., description="Host address for orcid endpoint"
-    )
-    redis_url: Optional[RedisDsn] = Field(
-        default=None,
-        description=(
-            "Redis url for caching EMAPA lookups. Cached in-process if unset."
-        ),
     )
 
 

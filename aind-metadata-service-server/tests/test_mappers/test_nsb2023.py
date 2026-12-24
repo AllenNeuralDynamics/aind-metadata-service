@@ -5,20 +5,22 @@ import os
 from copy import deepcopy
 from decimal import Decimal
 from pathlib import Path
-from typing import Callable, List
+from typing import Callable, List, Optional
 from unittest import TestCase
 from unittest import main as unittest_main
 
+import pytest
 from aind_data_schema.components.coordinates import (
     Axis,
     AxisName,
     CoordinateSystem,
     CoordinateSystemLibrary,
     Direction,
+    ReferenceCoordinateSystem,
     Rotation,
     Translation,
 )
-from aind_data_schema.components.devices import FiberProbe
+from aind_data_schema.components.devices import Device, FiberProbe
 from aind_data_schema.components.injection_procedures import (
     NonViralMaterial,
 )
@@ -27,18 +29,23 @@ from aind_data_schema.components.surgery_procedures import (
     BrainInjection,
     Craniotomy,
     CraniotomyType,
+    DeviceImplant,
     Headframe,
     ProbeImplant,
 )
 from aind_data_schema_models.brain_atlas import BrainStructureModel
-from aind_data_schema_models.coordinates import Origin
-from aind_data_schema_models.units import SizeUnit
+from aind_data_schema_models.coordinates import AnatomicalRelative, Origin
+from aind_data_schema_models.mouse_anatomy import MouseAnatomyModel
+from aind_data_schema_models.organizations import Organization
+from aind_data_schema_models.registries import Registry
+from aind_data_schema_models.units import AngleUnit, SizeUnit
 from aind_sharepoint_service_async_client.models.nsb2023_list import (
     NSB2023List,
 )
 
 from aind_metadata_service_server.mappers.nsb2023 import (
-    BREGMA_ARD,
+    FIBER_PROBE_RSA,
+    FRONTNASAL_SUTURE_AR,
     BurrHoleInfo,
     BurrHoleProcedure,
     During,
@@ -51,7 +58,6 @@ from aind_metadata_service_server.mappers.nsb2023 import (
     InjectionType,
     MappedNSBList,
 )
-from tests.conftest import suppress_pydantic_serialization_warnings
 
 TEST_DIR = Path(os.path.dirname(os.path.realpath(__file__))) / ".."
 TEST_EXAMPLES = (
@@ -595,8 +601,8 @@ class TestNSB2023CraniotomyMapping(TestCase):
 
         self.assertGreater(len(surgeries), 0)
         surgery = surgeries[0]
-        self.assertIsNotNone(surgery.coordinate_system)
-        self.assertEqual(surgery.coordinate_system.name, "LAMBDA_ARI")
+        self.assertIsNotNone(surgery.global_coordinate_system)
+        self.assertEqual(surgery.global_coordinate_system.name, "LAMBDA_ARI")
         self.assertIsNotNone(surgery.measured_coordinates)
         self.assertIn(Origin.BREGMA, surgery.measured_coordinates)
 
@@ -710,6 +716,37 @@ class TestNSB2023InjectionMapping(TestCase):
         hemisphere = self.mapper.aind_hemisphere2nd_inj
         self.assertIsNotNone(hemisphere)
         self.assertEqual(hemisphere.value, "Right")
+
+    def test_injection_side_and_rotation(self):
+        """Use the recorded side first, then signed ML, then the raw angle."""
+        for recorded, ml, angle, side, expected in (
+            ("Left", 3.0, 10, AnatomicalRelative.LEFT, -10),
+            ("Right", -3.0, -10, AnatomicalRelative.RIGHT, 10),
+            ("Right", 0.0, -10, AnatomicalRelative.RIGHT, 10),
+            ("Left", None, 10, AnatomicalRelative.LEFT, -10),
+            ("Select...", -3.0, 10, AnatomicalRelative.LEFT, -10),
+            (None, 3.0, -10, AnatomicalRelative.RIGHT, 10),
+            (None, 0.0, -10, None, -10),
+            (None, None, 10, None, 10),
+        ):
+            with self.subTest(recorded=recorded, ml=ml, angle=angle):
+                data = dict(
+                    self.injection_data,
+                    Hemisphere2ndInj=recorded,
+                    ML2ndInj=ml,
+                    Inj2Angle_v2=angle,
+                )
+                mapper = MappedNSBList(nsb=NSB2023List.model_validate(data))
+                info = mapper.burr_hole_info(2)
+                self.assertEqual(info.hemisphere, side)
+                injection = next(
+                    p
+                    for p in mapper.get_surgeries()[0].procedures
+                    if isinstance(p, BrainInjection)
+                )
+                self.assertEqual(
+                    injection.coordinates[0][1].angles, [expected, 0, 0]
+                )
 
     def test_map_burr_hole_info(self):
         """Test burr hole info compilation"""
@@ -1078,7 +1115,9 @@ class TestNSB2023FiberImplantMapping(TestCase):
         }
         nsb_model = NSB2023List.model_validate(nsb_data)
         mapper = MappedNSBList(nsb=nsb_model)
-        with suppress_pydantic_serialization_warnings():
+        with (
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             surgeries = mapper.get_surgeries()
 
             self.assertGreater(len(surgeries), 0)
@@ -1123,7 +1162,9 @@ class TestNSB2023FiberImplantMapping(TestCase):
         }
         nsb_model = NSB2023List.model_validate(nsb_data)
         mapper = MappedNSBList(nsb=nsb_model)
-        with suppress_pydantic_serialization_warnings():
+        with (
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             surgeries = mapper.get_surgeries()
 
             self.assertGreater(len(surgeries), 0)
@@ -1189,13 +1230,16 @@ class TestNSB2023FiberImplantMapping(TestCase):
             "Burr1_x0020_Perform_x0020_During": "Initial Surgery",
             "Burr_x0020_1_x0020_Fiber_x0020_T": "Standard (Provided by NSB)",
             "Fiber_x0020_Implant1_x0020_Lengt": "2.0 mm",
+            "FiberImplant1DV": 3.8,
             "Iso_x0020_On": 1.5,
             "HPIsoLevel": 1.8,
             "SurgeryStatus": "Ready for Feedback",
         }
         nsb_model = NSB2023List.model_validate(nsb_data)
         mapper = MappedNSBList(nsb=nsb_model)
-        with suppress_pydantic_serialization_warnings():
+        with (
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             surgeries = mapper.get_surgeries()
 
             self.assertGreater(len(surgeries), 0)
@@ -1205,24 +1249,34 @@ class TestNSB2023FiberImplantMapping(TestCase):
                 None,
             )
             self.assertIsNotNone(probe_implant)
-            coord_sys = probe_implant.device_config.coordinate_system
+            coord_sys = probe_implant.device_config.local_coordinate_system
             self.assertIsNotNone(coord_sys)
-            self.assertEqual(coord_sys.name, "TIP_D")
+            self.assertEqual(coord_sys, FIBER_PROBE_RSA)
             self.assertEqual(coord_sys.origin, Origin.TIP)
             self.assertEqual(coord_sys.axis_unit, SizeUnit.MM)
-            self.assertEqual(len(coord_sys.axes), 1)
-            self.assertEqual(coord_sys.axes[0].name, AxisName.DEPTH)
-            self.assertEqual(coord_sys.axes[0].direction, Direction.UD)
+            self.assertEqual(
+                [axis.name for axis in coord_sys.axes],
+                [AxisName.X, AxisName.Y, AxisName.Z],
+            )
+            self.assertEqual(coord_sys.axes[1].direction, Direction.IS)
             self.assertIsNotNone(probe_implant.device_config.transform)
             transform = probe_implant.device_config.transform
-            # No angle in the source data, so no Rotation
-            self.assertEqual(len(transform), 1)
-
-            translation = transform[0]
-            self.assertIsInstance(translation, Translation)
-            self.assertEqual(len(translation.translation), 3)
-            self.assertIsNotNone(surgery.coordinate_system)
-            self.assertEqual(surgery.coordinate_system.name, "BREGMA_ARD")
+            # No angle in the source data, so no Rotation: the entry point,
+            # then the fiber depth down the probe's -Y axis
+            self.assertEqual(len(transform), 2)
+            entry, depth = transform
+            self.assertIsInstance(entry, Translation)
+            self.assertEqual(len(entry.translation), 3)
+            self.assertEqual(entry.translation[2], 0)
+            self.assertEqual(
+                depth.reference_coordinate_system,
+                ReferenceCoordinateSystem.LOCAL,
+            )
+            self.assertEqual(depth.translation, [0, -3.8, 0])
+            self.assertIsNotNone(surgery.global_coordinate_system)
+            self.assertEqual(
+                surgery.global_coordinate_system.name, "BREGMA_ARI"
+            )
 
 
 class TestNSB2023SpinalInjectionMapping(TestCase):
@@ -1322,8 +1376,10 @@ class TestNSB2023SpinalInjectionMapping(TestCase):
 
         self.assertGreater(len(surgeries), 0)
         surgery = surgeries[0]
-        self.assertIsNotNone(surgery.coordinate_system)
-        self.assertTrue(surgery.coordinate_system.name.startswith("C1C2"))
+        self.assertIsNotNone(surgery.global_coordinate_system)
+        self.assertTrue(
+            surgery.global_coordinate_system.name.startswith("C1C2")
+        )
 
 
 class TestNSB2023SurgeryIntegration(TestCase):
@@ -1420,7 +1476,9 @@ class TestNSB2023SurgeryIntegration(TestCase):
         cls.fiber_followup_mapper = MappedNSBList(nsb=cls.fiber_followup_model)
 
         # Suppress warnings from setup
-        with suppress_pydantic_serialization_warnings():
+        with (
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             cls.hp_cran_surgeries = cls.hp_cran_mapper.get_surgeries()
             cls.fiber_surgeries = cls.fiber_mapper.get_surgeries()
             cls.fiber_followup_surgeries = (
@@ -1503,8 +1561,8 @@ class TestNSB2023SurgeryIntegration(TestCase):
             During.INITIAL
         )
         self.assertIsNotNone(coord_sys)
-        # Should be BREGMA_ARD since fiber implants have depth coordinates
-        self.assertEqual(coord_sys, BREGMA_ARD)
+        # Depth is a local translation, so the surgery stays in BREGMA_ARI
+        self.assertEqual(coord_sys, CoordinateSystemLibrary.BREGMA_ARI)
 
     def test_map_measured_coordinates(self):
         """Test measured coordinates mapping"""
@@ -1525,16 +1583,15 @@ class TestNSB2023SurgeryIntegration(TestCase):
         self.assertIn(Origin.BREGMA, measured)
         self.assertEqual(len(measured[Origin.BREGMA].translation), 3)
 
-        # Test with ARD coordinate system (3 axes)
-        coord_sys_ard = BREGMA_ARD
-        measured_ard = MappedNSBList.map_measured_coordinates(
-            Decimal("4.5"), coord_sys_ard
+        # Test with a BREGMA coordinate system
+        measured_bregma = MappedNSBList.map_measured_coordinates(
+            Decimal("4.5"), CoordinateSystemLibrary.BREGMA_ARI
         )
-        self.assertIsNotNone(measured_ard)
-        self.assertIn(Origin.LAMBDA, measured_ard)
-        self.assertEqual(len(measured_ard[Origin.LAMBDA].translation), 3)
+        self.assertIsNotNone(measured_bregma)
+        self.assertIn(Origin.LAMBDA, measured_bregma)
         self.assertEqual(
-            measured_ard[Origin.LAMBDA].translation, [Decimal("-4.5"), 0, 0]
+            measured_bregma[Origin.LAMBDA].translation,
+            [Decimal("-4.5"), 0, 0],
         )
 
         coord_sys_other = CoordinateSystem(
@@ -1748,115 +1805,69 @@ class TestNSB2023SurgeryIntegration(TestCase):
 class TestNSB2023CoordinateMapping(TestCase):
     """Tests coordinate and transform mapping"""
 
+    ENTRY = Translation(translation=[1.5, 2.0, 0])
+    ROTATION = Rotation(angles=[10.0, 0, 0], angles_unit=AngleUnit.DEG)
+
+    @staticmethod
+    def _local(translation):
+        """A depth translation from the entry point"""
+        return Translation(
+            translation=translation,
+            reference_coordinate_system=ReferenceCoordinateSystem.LOCAL,
+        )
+
     def test_map_burr_hole_transforms_with_depth(self):
-        """Test burr hole transforms with depth"""
+        """Depth is a local +SI translation after the entry and rotation"""
         transforms = MappedNSBList._map_burr_hole_transforms(
             angle=Decimal("10"),
             ml=Decimal("2.0"),
             ap=Decimal("1.5"),
             depth=[Decimal("3.0")],
-            surgery_coordinate_system=BREGMA_ARD,
         )
-        self.assertIsInstance(transforms, list)
-        self.assertGreater(len(transforms), 0)
+        self.assertEqual(
+            transforms,
+            [[self.ENTRY, self.ROTATION, self._local([0, 0, 3.0])]],
+        )
+
+    def test_map_burr_hole_transforms_multiple_depths(self):
+        """Each depth gets its own transform from the same entry point"""
+        transforms = MappedNSBList._map_burr_hole_transforms(
+            angle=Decimal("10"),
+            ml=Decimal("2.0"),
+            ap=Decimal("1.5"),
+            depth=[Decimal("3.5"), Decimal("4.0")],
+        )
+        self.assertEqual(
+            transforms,
+            [
+                [self.ENTRY, self.ROTATION, self._local([0, 0, 3.5])],
+                [self.ENTRY, self.ROTATION, self._local([0, 0, 4.0])],
+            ],
+        )
+
+    def test_map_burr_hole_transforms_along_probe(self):
+        """A probe's depth runs down its -Y axis"""
+        transforms = MappedNSBList._map_burr_hole_transforms(
+            angle=Decimal("10"),
+            ml=Decimal("2.0"),
+            ap=Decimal("1.5"),
+            depth=[Decimal("3.0")],
+            along_probe=True,
+        )
+        self.assertEqual(
+            transforms,
+            [[self.ENTRY, self.ROTATION, self._local([0, -3.0, 0])]],
+        )
 
     def test_map_burr_hole_transforms_without_depth(self):
-        """Test burr hole transforms without depth"""
+        """Without a depth there is no local translation"""
         transforms = MappedNSBList._map_burr_hole_transforms(
             angle=Decimal("10"),
             ml=Decimal("2.0"),
             ap=Decimal("1.5"),
             depth=None,
-            surgery_coordinate_system=CoordinateSystemLibrary.BREGMA_ARI,
         )
-        self.assertIsInstance(transforms, list)
-        self.assertEqual(len(transforms), 1)
-
-    def test_map_burr_hole_transforms_ard_coordinate_system(self):
-        """Test burr hole transforms with ARD coordinate system (3D)"""
-        # Test with BREGMA_ARD (3 axes: AP, ML, Depth)
-        transforms_ard = MappedNSBList._map_burr_hole_transforms(
-            angle=Decimal("15"),
-            ml=Decimal("2.5"),
-            ap=Decimal("1.8"),
-            depth=[Decimal("3.5"), Decimal("4.0")],
-            surgery_coordinate_system=BREGMA_ARD,
-        )
-
-        # Should have 2 transforms (one per depth)
-        self.assertEqual(len(transforms_ard), 2)
-
-        # Each transform should have Translation and Rotation
-        for transform in transforms_ard:
-            self.assertEqual(len(transform), 2)
-            translation, rotation = transform
-
-            # ARD should have 3D coordinates
-            self.assertIsInstance(translation, Translation)
-            self.assertEqual(len(translation.translation), 3)
-            self.assertEqual(translation.translation[0], 1.8)
-            self.assertEqual(translation.translation[1], 2.5)  # ML
-            self.assertIn(translation.translation[2], [3.5, 4.0])  # Depth
-
-            # ARD should have 3D rotation angles
-            self.assertIsInstance(rotation, Rotation)
-            self.assertEqual(len(rotation.angles), 3)
-            self.assertEqual(rotation.angles[0], 15)
-            self.assertEqual(rotation.angles[1], 0)
-            self.assertEqual(rotation.angles[2], 0)
-
-    def test_map_burr_hole_transforms_ari_coordinate_system(self):
-        """Test burr hole transforms with ARI coordinate system (3D)"""
-        # Test with BREGMA_ARI (should NOT add 4th dimension)
-        transforms_ari = MappedNSBList._map_burr_hole_transforms(
-            angle=Decimal("15"),
-            ml=Decimal("2.5"),
-            ap=Decimal("1.8"),
-            depth=[Decimal("3.5"), Decimal("4.0")],
-            surgery_coordinate_system=CoordinateSystemLibrary.BREGMA_ARI,
-        )
-
-        # Should have 2 transforms (one per depth)
-        self.assertEqual(len(transforms_ari), 2)
-
-        # Each transform should have Translation and Rotation
-        for transform in transforms_ari:
-            self.assertEqual(len(transform), 2)
-            translation, rotation = transform
-
-            # ARI should have 3D coordinates only
-            self.assertIsInstance(translation, Translation)
-            self.assertEqual(len(translation.translation), 3)
-            self.assertEqual(translation.translation[0], 1.8)
-            self.assertEqual(translation.translation[1], 2.5)
-            self.assertEqual(translation.translation[2], 0)
-
-            # ARI should have 3D rotation angles
-            self.assertIsInstance(rotation, Rotation)
-            self.assertEqual(len(rotation.angles), 3)
-            self.assertEqual(rotation.angles[0], 15)
-            self.assertEqual(rotation.angles[1], 0)
-            self.assertEqual(rotation.angles[2], 0)
-
-    def test_map_burr_hole_transforms_no_depth_ard(self):
-        """Test burr hole transforms without depth for ARD system"""
-        transforms = MappedNSBList._map_burr_hole_transforms(
-            angle=Decimal("10"),
-            ml=Decimal("2.0"),
-            ap=Decimal("1.5"),
-            depth=None,
-            surgery_coordinate_system=BREGMA_ARD,
-        )
-
-        # Should have 1 transform
-        self.assertEqual(len(transforms), 1)
-        translation, rotation = transforms[0]
-
-        self.assertEqual(len(translation.translation), 3)
-        self.assertIsNone(translation.translation[2])
-
-        self.assertEqual(len(rotation.angles), 3)
-        self.assertEqual(rotation.angles[2], 0)
+        self.assertEqual(transforms, [[self.ENTRY, self.ROTATION]])
 
     def test_map_burr_hole_transforms_all_coords_missing(self):
         """If AP/ML/DV are all None, translation should be empty."""
@@ -1865,13 +1876,11 @@ class TestNSB2023CoordinateMapping(TestCase):
             ml=None,
             ap=None,
             depth=None,
-            surgery_coordinate_system=BREGMA_ARD,
         )
 
         self.assertEqual(len(transforms), 1)
         translation, rotation = transforms[0]
         self.assertEqual(translation.translation, [])
-        # ARD system should have 3 rotation angles
         self.assertEqual(rotation.angles, [10.0, 0.0, 0.0])
 
     def test_map_burr_hole_transforms_missing_angle(self):
@@ -1883,17 +1892,16 @@ class TestNSB2023CoordinateMapping(TestCase):
                     ml=Decimal("2.0"),
                     ap=Decimal("1.5"),
                     depth=depth,
-                    surgery_coordinate_system=BREGMA_ARD,
                 )
                 for transform in transforms:
-                    self.assertEqual(len(transform), 1)
-                    self.assertIsInstance(transform[0], Translation)
+                    self.assertTrue(
+                        all(isinstance(t, Translation) for t in transform)
+                    )
         transforms = MappedNSBList._map_burr_hole_transforms(
             angle=None,
             ml=None,
             ap=None,
             depth=None,
-            surgery_coordinate_system=BREGMA_ARD,
         )
         self.assertEqual(len(transforms), 1)
         self.assertEqual(len(transforms[0]), 1)
@@ -1906,9 +1914,8 @@ class TestNSB2023CoordinateMapping(TestCase):
             ml=Decimal("2.0"),
             ap=Decimal("1.5"),
             depth=[Decimal("3.0")],
-            surgery_coordinate_system=BREGMA_ARD,
         )
-        self.assertEqual(len(transforms[0]), 2)
+        self.assertEqual(len(transforms[0]), 3)
         self.assertEqual(transforms[0][1].angles, [0.0, 0.0, 0.0])
 
     def test_map_burr_hole_transforms_missing_ap_ml_with_dv(self):
@@ -1918,73 +1925,12 @@ class TestNSB2023CoordinateMapping(TestCase):
             ml=None,
             ap=None,
             depth=[Decimal("3.0")],
-            surgery_coordinate_system=BREGMA_ARD,
         )
 
         self.assertEqual(len(transforms), 1)
-        translation, _ = transforms[0]
-        # ARD system has 3D: [AP, ML, Depth]
-        self.assertEqual(
-            translation.translation,
-            [None, None, 3.0],
-        )
-
-    def test_map_burr_hole_transforms_no_depth_ari(self):
-        """Test burr hole transforms without depth for ARI system"""
-        transforms = MappedNSBList._map_burr_hole_transforms(
-            angle=Decimal("10"),
-            ml=Decimal("2.0"),
-            ap=Decimal("1.5"),
-            depth=None,
-            surgery_coordinate_system=CoordinateSystemLibrary.BREGMA_ARI,
-        )
-
-        # Should have 1 transform
-        self.assertEqual(len(transforms), 1)
-        translation, rotation = transforms[0]
-        self.assertEqual(len(translation.translation), 3)
-        self.assertEqual(len(rotation.angles), 3)
-
-    def test_map_burr_hole_transforms_no_coordinate_system(self):
-        """Test burr hole transforms with no coordinate system provided"""
-        transforms = MappedNSBList._map_burr_hole_transforms(
-            angle=Decimal("10"),
-            ml=Decimal("2.0"),
-            ap=Decimal("1.5"),
-            depth=[Decimal("3.0")],
-            surgery_coordinate_system=None,
-        )
-        self.assertEqual(len(transforms), 1)
-        translation, rotation = transforms[0]
-        self.assertEqual(len(translation.translation), 3)
-        self.assertEqual(len(rotation.angles), 3)
-
-    def test_map_burr_hole_transforms_spinal_coordinate_system(self):
-        """Test burr hole transforms with spinal coordinate system"""
-        spinal_coord_sys = CoordinateSystem(
-            name="C1C2_ARD",
-            origin=Origin.BETWEEN_C1_C2,
-            axis_unit=SizeUnit.MM,
-            axes=[
-                Axis(name=AxisName.AP, direction=Direction.PA),
-                Axis(name=AxisName.ML, direction=Direction.LR),
-                Axis(name=AxisName.DEPTH, direction=Direction.UD),
-            ],
-        )
-
-        transforms = MappedNSBList._map_burr_hole_transforms(
-            angle=Decimal("5"),
-            ml=Decimal("1.0"),
-            ap=Decimal("0.5"),
-            depth=[Decimal("2.0")],
-            surgery_coordinate_system=spinal_coord_sys,
-        )
-
-        # Should treat as ARD (3D) since name ends with "ARD"
-        self.assertEqual(len(transforms), 1)
-        translation, rotation = transforms[0]
-        self.assertEqual(len(translation.translation), 3)
-        self.assertEqual(len(rotation.angles), 3)
+        entry, _, depth = transforms[0]
+        self.assertEqual(entry.translation, [None, None, 0])
+        self.assertEqual(depth, self._local([0, 0, 3.0]))
 
     def test_map_burr_hole_dv_list(self):
         """Test DV coordinate list mapping"""
@@ -2030,6 +1976,234 @@ class TestNSB2023CoordinateMapping(TestCase):
 
         self.assertIsNotNone(coord_sys)
         self.assertEqual(coord_sys, CoordinateSystemLibrary.BREGMA_ARI)
+
+
+class TestNSB2023ThermistorMapping(TestCase):
+    """Tests thermistor implant mapping"""
+
+    @classmethod
+    def setUpClass(cls):
+        """Create test data once for all tests"""
+        cls.thermistor_data = {
+            "FileSystemObjectType": 0,
+            "Id": 50,
+            "Headpost": "WHC (Full ring)",
+            "HeadpostType": "WHC NP",
+            "Headpost_x0020_Perform_x0020_Dur": "Initial Surgery",
+            "Procedure": "Thermistor Implant (with Headpost)",
+            "Thermistor": "Yes",
+            "Date_x0020_of_x0020_Surgery": "2026-12-14",
+            "Date1stInjection": "2026-12-21",
+            "IACUC_x0020_Protocol_x0020__x002": "2414",
+            "Burr1_x0020_Perform_x0020_During": "Initial Surgery",
+            "SurgeryStatus": "Ready for Feedback",
+        }
+        cls.expected_implant = DeviceImplant(
+            implanted_device=Device(
+                name="Thermistor wire",
+                manufacturer=Organization.TE_CONNECTIVITY,
+                model="GAG22K7MCD419",
+                notes="",
+            ),
+            relative_position=[
+                AnatomicalRelative.ANTERIOR,
+                AnatomicalRelative.RIGHT,
+            ],
+            local_coordinate_system=CoordinateSystem(
+                name="THERMISTOR",
+                origin=Origin.TIP,
+                axis_unit=SizeUnit.MM,
+                axes=[],
+            ),
+            transform=[Translation(translation=[3.1, 0.5])],
+        )
+
+    def _get_surgeries(self, **updates) -> List[Surgery]:
+        """Maps the thermistor row, with updated fields, to surgeries."""
+        nsb_data = {**self.thermistor_data, **updates}
+        nsb_model = NSB2023List.model_validate(nsb_data)
+        return MappedNSBList(nsb=nsb_model).get_surgeries()
+
+    def _assert_thermistor_surgery(
+        self, surgery: Surgery, start_date: Optional[str]
+    ):
+        """Checks a second Surgery that holds only the thermistor implant."""
+        self.assertEqual(
+            start_date, surgery.start_date and str(surgery.start_date)
+        )
+        self.assertEqual(["NSB"], surgery.experimenters)
+        self.assertEqual("2414", surgery.ethics_review_id)
+        self.assertEqual([self.expected_implant], surgery.procedures)
+        self._assert_thermistor_coordinates(surgery)
+        self.assertIsNone(surgery.measured_coordinates)
+
+    def _assert_thermistor_coordinates(self, surgery: Surgery):
+        """Check the landmark independently of the mapper constant."""
+        self.assertEqual(
+            MouseAnatomyModel(
+                name="frontonasal suture",
+                registry=Registry.EMAPA,
+                registry_identifier="35359",
+            ),
+            surgery.global_coordinate_system.origin,
+        )
+        self.assertNotIn("coordinate_system", surgery.model_fields_set)
+
+    def test_has_thermistor_implant(self):
+        """Test detection of thermistor implant from the Thermistor field"""
+        test_cases = [("Yes", True), ("No", False), (None, False)]
+        for thermistor, expected in test_cases:
+            with self.subTest(thermistor=thermistor):
+                nsb_model = NSB2023List.model_validate(
+                    {**self.thermistor_data, "Thermistor": thermistor}
+                )
+                mapper = MappedNSBList(nsb=nsb_model)
+                self.assertEqual(expected, mapper.has_thermistor_implant())
+
+    def test_get_surgeries_thermistor_with_headpost(self):
+        """Test thermistor implant is added to the headframe surgery"""
+        surgeries = self._get_surgeries()
+
+        self.assertEqual(1, len(surgeries))
+        surgery = surgeries[0]
+        self.assertIsInstance(Surgery.model_validate(surgery), Surgery)
+        self.assertEqual("2026-12-14", str(surgery.start_date))
+        self.assertEqual(2, len(surgery.procedures))
+        self.assertIsInstance(surgery.procedures[0], Headframe)
+        self.assertEqual(self.expected_implant, surgery.procedures[1])
+        self._assert_thermistor_coordinates(surgery)
+        self.assertIsNone(surgery.measured_coordinates)
+
+    def test_get_surgeries_thermistor_whc_np(self):
+        """Test thermistor implant is added to a surgery with a craniotomy"""
+        surgeries = self._get_surgeries(
+            **{
+                "Procedure": "WHC NP + Thermistor Implant",
+                "CraniotomyType": "WHC NP",
+                "Craniotomy_x0020_Perform_x0020_D": "Initial Surgery",
+            }
+        )
+
+        self.assertEqual(1, len(surgeries))
+        surgery = surgeries[0]
+        self.assertIsInstance(Surgery.model_validate(surgery), Surgery)
+        self.assertEqual(
+            [Headframe, Craniotomy, Headframe, DeviceImplant],
+            [type(procedure) for procedure in surgery.procedures],
+        )
+        self.assertEqual(self.expected_implant, surgery.procedures[3])
+        self.assertEqual(
+            FRONTNASAL_SUTURE_AR, surgery.global_coordinate_system
+        )
+
+    def test_get_surgeries_thermistor_hp_inj(self):
+        """Test thermistor second surgery with an injection"""
+        surgeries = self._get_surgeries(
+            **{
+                "Procedure": "HP + INJ + Thermistor Implant",
+                "Burr_x0020_hole_x0020_1": "Injection",
+                "Virus_x0020_M_x002f_L": 2.0,
+                "Virus_x0020_A_x002f_P": 3.0,
+                "Virus_x0020_Hemisphere": "Right",
+                "Inj1Type": "Nanoject (Pressure)",
+                "inj1volperdepth": 500.0,
+            }
+        )
+
+        self.assertEqual(2, len(surgeries))
+        surgery = surgeries[0]
+        self.assertEqual("2026-12-14", str(surgery.start_date))
+        self.assertEqual(
+            [Headframe, BrainInjection],
+            [type(procedure) for procedure in surgery.procedures],
+        )
+        self.assertEqual(
+            [[Translation(translation=[3.0, 2.0, 0])]],
+            surgery.procedures[1].coordinates,
+        )
+        self.assertEqual(
+            CoordinateSystemLibrary.BREGMA_ARI,
+            surgery.global_coordinate_system,
+        )
+        self.assertIsInstance(Surgery.model_validate(surgeries[1]), Surgery)
+        self._assert_thermistor_surgery(surgeries[1], "2026-12-14")
+
+    def test_get_surgeries_no_thermistor(self):
+        """Test the procedure name alone does not add a thermistor implant"""
+        surgeries = self._get_surgeries(Thermistor="No")
+
+        self.assertEqual(1, len(surgeries))
+        surgery = surgeries[0]
+        self.assertEqual(
+            [Headframe], [type(procedure) for procedure in surgery.procedures]
+        )
+        self.assertEqual(
+            CoordinateSystemLibrary.BREGMA_ARI,
+            surgery.global_coordinate_system,
+        )
+
+    def test_get_surgeries_thermistor_measured_coordinates(self):
+        """Test thermistor second surgery with measured coordinates"""
+        surgeries = self._get_surgeries(Breg2Lamb=4.5)
+
+        self.assertEqual(2, len(surgeries))
+        surgery = surgeries[0]
+        self.assertEqual(
+            [Headframe], [type(procedure) for procedure in surgery.procedures]
+        )
+        self.assertEqual(
+            {Origin.LAMBDA: Translation(translation=[-4.5, 0, 0])},
+            surgery.measured_coordinates,
+        )
+        self.assertEqual(
+            CoordinateSystemLibrary.BREGMA_ARI,
+            surgery.global_coordinate_system,
+        )
+        self._assert_thermistor_surgery(surgeries[1], "2026-12-14")
+
+    def test_get_surgeries_thermistor_second_surgery_no_date(self):
+        """Test the second thermistor surgery without during info"""
+        surgeries = self._get_surgeries(
+            **{"Headpost_x0020_Perform_x0020_Dur": None, "Breg2Lamb": 4.5}
+        )
+
+        self.assertEqual(2, len(surgeries))
+        self.assertEqual(
+            [Headframe],
+            [type(procedure) for procedure in surgeries[0].procedures],
+        )
+        self._assert_thermistor_surgery(surgeries[1], None)
+
+    def test_get_surgeries_thermistor_followup(self):
+        """Test thermistor implant follows the headpost to the follow-up"""
+        surgeries = self._get_surgeries(
+            **{"Headpost_x0020_Perform_x0020_Dur": "Follow up Surgery"}
+        )
+
+        self.assertEqual(1, len(surgeries))
+        surgery = surgeries[0]
+        self.assertIsInstance(Surgery.model_validate(surgery), Surgery)
+        self.assertEqual("2026-12-21", str(surgery.start_date))
+        self.assertIsInstance(surgery.procedures[0], Headframe)
+        self.assertEqual(self.expected_implant, surgery.procedures[1])
+        self.assertEqual(
+            FRONTNASAL_SUTURE_AR, surgery.global_coordinate_system
+        )
+
+    def test_get_surgeries_thermistor_in_other_procedures(self):
+        """Test thermistor without during info goes to other_procedures"""
+        surgeries = self._get_surgeries(
+            **{"Headpost_x0020_Perform_x0020_Dur": None}
+        )
+
+        self.assertEqual(1, len(surgeries))
+        surgery = surgeries[0]
+        self.assertIsNone(surgery.start_date)
+        self.assertIsInstance(surgery.procedures[0], Headframe)
+        self.assertEqual(self.expected_implant, surgery.procedures[1])
+        self.assertEqual(
+            FRONTNASAL_SUTURE_AR, surgery.global_coordinate_system
+        )
 
 
 class TestNSB2023StringParsers(TestCase):

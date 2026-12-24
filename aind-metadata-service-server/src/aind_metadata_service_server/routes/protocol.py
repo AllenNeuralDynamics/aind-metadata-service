@@ -3,7 +3,10 @@
 from fastapi import APIRouter, Depends, HTTPException, Path
 
 from aind_metadata_service_server.mappers.protocol import ProtocolMapper
-from aind_metadata_service_server.mappers.responses import map_to_response
+from aind_metadata_service_server.mappers.responses import (
+    map_to_conflict_response,
+    map_to_response,
+)
 from aind_metadata_service_server.sessions import get_smartsheet_api_instance
 
 router = APIRouter()
@@ -24,6 +27,15 @@ router = APIRouter()
             },
         },
         404: {"description": "Not found"},
+        409: {
+            "description": "More than one protocol found; all are returned.",
+            "headers": {
+                "X-Error-Message": {
+                    "description": "Why the records conflict.",
+                    "schema": {"type": "string"},
+                }
+            },
+        },
     },
 )
 async def get_protocols(
@@ -61,9 +73,8 @@ async def get_protocols(
     if len(protocols) == 0:
         raise HTTPException(status_code=404, detail="Not found")
     elif len(protocols) > 1:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Too many responses for {protocol_name}!",
+        return map_to_conflict_response(
+            protocols, "Multiple protocols found for protocol_name"
         )
     else:
         return map_to_response(protocols[0])

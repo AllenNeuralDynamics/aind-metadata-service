@@ -30,7 +30,7 @@ from aind_data_schema.core.procedures import (
     Procedures,
     Surgery,
 )
-from aind_data_schema_models.mouse_anatomy import InjectionTargets
+from aind_data_schema_models.coordinates import AnatomicalRelative
 from aind_data_schema_models.specimen_procedure_types import (
     SpecimenProcedureType,
 )
@@ -48,9 +48,14 @@ from aind_sharepoint_service_async_client.models import (
 )
 from aind_smartsheet_service_async_client.models import (
     ExaSPIMInfo,
+    MouseTracker,
     PerfusionsModel,
 )
 
+from aind_metadata_service_server.mappers.emapa import get_injection_target
+from aind_metadata_service_server.mappers.exaspim_procedures import (
+    ExaspimProceduresMapper,
+)
 from aind_metadata_service_server.mappers.procedures import (
     ProceduresMapper,
     ProtocolNames,
@@ -59,14 +64,12 @@ from aind_metadata_service_server.models import (
     ProtocolInformation,
     ViralMaterialInformation,
 )
-from tests.conftest import suppress_pydantic_serialization_warnings
 
 RESOURCES_DIR = (
     Path(os.path.dirname(os.path.realpath(__file__))) / ".." / "resources"
 )
 
 
-@pytest.mark.usefixtures("mock_emapa_api")
 class TestProceduresMapper(unittest.TestCase):
     """Test procedures mapper functionality"""
 
@@ -292,7 +295,12 @@ class TestProceduresMapper(unittest.TestCase):
             labtracks_tasks=self.labtracks_tasks,
             las_2020=[],
         )
-        with suppress_pydantic_serialization_warnings():
+        with (
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             expected_subject_procedures = [
                 Surgery.model_construct(
                     start_date=date(2022, 10, 11),
@@ -318,7 +326,9 @@ class TestProceduresMapper(unittest.TestCase):
                     notes=None,
                     procedures=[
                         Injection.model_construct(
-                            targeted_structure=InjectionTargets.RETRO_ORBITAL,
+                            targeted_structure=get_injection_target(
+                                "RETRO_ORBITAL"
+                            ),
                         )
                     ],
                 ),
@@ -342,7 +352,12 @@ class TestProceduresMapper(unittest.TestCase):
             dataverse_water_restriction=self.dataverse_water_restriction,
             dataverse_histology=self.dataverse_histology,
         )
-        with suppress_pydantic_serialization_warnings():
+        with (
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             procedures = mapper.map_responses_to_aind_procedures("115977")
 
             self.assertIsInstance(procedures, Procedures)
@@ -361,12 +376,61 @@ class TestProceduresMapper(unittest.TestCase):
         procedures = mapper.map_responses_to_aind_procedures("0")
         self.assertIsNone(procedures)
 
+    def test_map_responses_skips_duplicate_nsb_rows(self):
+        """Test rows duplicated in a newer NSB list are skipped"""
+        mapper = ProceduresMapper(
+            nsb_2019=self.nsb2019,
+            nsb_2023=self.nsb_2023,
+            nsb_present=self.nsb_2023,
+        )
+        nsb_2019_only = ProceduresMapper(nsb_2019=self.nsb2019)
+        nsb_2023_only = ProceduresMapper(nsb_2023=self.nsb_2023)
+        with (
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
+            n_2019 = len(
+                nsb_2019_only.map_responses_to_aind_procedures(
+                    "115977"
+                ).subject_procedures
+            )
+            n_2023 = len(
+                nsb_2023_only.map_responses_to_aind_procedures(
+                    "115977"
+                ).subject_procedures
+            )
+            n_all = len(
+                mapper.map_responses_to_aind_procedures(
+                    "115977"
+                ).subject_procedures
+            )
+            # 661790 is in NSB 2019 and NSB 2023
+            n_skip_2019 = len(
+                mapper.map_responses_to_aind_procedures(
+                    "661790"
+                ).subject_procedures
+            )
+            # 758901 is in NSB 2023 and NSB Present
+            n_skip_2023 = len(
+                mapper.map_responses_to_aind_procedures(
+                    "758901"
+                ).subject_procedures
+            )
+        self.assertEqual(n_all, n_2019 + 2 * n_2023)
+        self.assertEqual(n_skip_2019, 2 * n_2023)
+        self.assertEqual(n_skip_2023, n_2019 + n_2023)
+
     def test_map_responses_with_exaspim(self):
         """Test mapping with ExaSPIM data"""
         mapper = ProceduresMapper(
             smartsheet_exaspim=self.smartsheet_exaspim[0],
         )
-        procedures = mapper.map_responses_to_aind_procedures("115977")
+        with pytest.warns(
+            DeprecationWarning, match="use global_coordinate_system"
+        ):
+            procedures = mapper.map_responses_to_aind_procedures("115977")
 
         self.assertIsInstance(procedures, Procedures)
         self.assertEqual(procedures.subject_id, "115977")
@@ -387,7 +451,12 @@ class TestProceduresMapper(unittest.TestCase):
 
     def test_get_virus_strains(self):
         """Tests that virus strains are retrieved as expected"""
-        with suppress_pydantic_serialization_warnings():
+        with (
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             procedures1 = Procedures(
                 subject_id="000000",
                 subject_procedures=[
@@ -450,6 +519,62 @@ class TestProceduresMapper(unittest.TestCase):
                 ProceduresMapper.get_virus_strains(procedures4), []
             )
 
+    def test_tars_lookup_uses_prep_lot_number(self):
+        """Tests materials named by construct are looked up by prep lot"""
+        exaspim_material = ViralMaterial(
+            name="Ef1a-fDOI-eGFP PHP.eB",
+            tars_identifiers=TarsVirusIdentifiers(
+                virus_tars_id="VT1612g", prep_lot_number=" VT1612g"
+            ),
+            titer=135000000000000,
+        )
+        las_material = ViralMaterial.model_construct(name="12345")
+        procedures = Procedures.model_construct(
+            subject_id="000000",
+            subject_procedures=[
+                Surgery.model_construct(
+                    procedures=[
+                        Injection.model_construct(
+                            injection_materials=[
+                                exaspim_material,
+                                las_material,
+                            ]
+                        )
+                    ]
+                )
+            ],
+        )
+        self.assertEqual(
+            ["VT1612g", "12345"],
+            ProceduresMapper.get_virus_strains(procedures),
+        )
+
+        tars_info = ViralMaterialInformation(
+            name="rAAV-Ef1a-fDOI-eGFP",
+            tars_identifiers=TarsVirusIdentifiers(
+                virus_tars_id="AiV456",
+                plasmid_tars_alias=["AiP123"],
+                prep_lot_number="VT1612g",
+                prep_date=date(2023, 12, 15),
+            ),
+        )
+        mapper = ProceduresMapper()
+        updated = mapper.integrate_injection_materials_into_aind_procedures(
+            procedures, {"VT1612g": tars_info}
+        )
+        material, unchanged = (
+            updated.subject_procedures[0].procedures[0].injection_materials
+        )
+        self.assertEqual("rAAV-Ef1a-fDOI-eGFP", material.name)
+        self.assertEqual(
+            ["AiP123"], material.tars_identifiers.plasmid_tars_alias
+        )
+        self.assertEqual(
+            date(2023, 12, 15), material.tars_identifiers.prep_date
+        )
+        self.assertEqual(135000000000000, material.titer)
+        self.assertIs(las_material, unchanged)
+
     def test_integrate_injection_materials(self):
         """Tests injection materials are integrated into procedures"""
         tars_material = ViralMaterialInformation(
@@ -482,7 +607,12 @@ class TestProceduresMapper(unittest.TestCase):
         }
 
         mapper = ProceduresMapper()
-        with suppress_pydantic_serialization_warnings():
+        with (
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             procedures = Procedures(
                 subject_id="12345",
                 subject_procedures=[
@@ -508,10 +638,49 @@ class TestProceduresMapper(unittest.TestCase):
             inj = merged.subject_procedures[0].procedures[0]
             self.assertEqual(inj.injection_materials[0].titer, 413000000000)
             self.assertEqual(
-                inj.injection_materials[0].tars_identifiers,
+                inj.injection_materials[0].tars_identifiers.model_dump(),
                 tars_material.tars_identifiers.model_dump(),
             )
             self.assertIsNone(inj.injection_materials[1].titer)
+
+    def test_integrate_injection_materials_invalid_falls_back(self):
+        """Tests invalid TARS data falls back to model_construct"""
+        tars_material = ViralMaterialInformation.model_construct(
+            name=None, stock_titer=413000000000
+        )
+        mapper = ProceduresMapper()
+        with (
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
+            procedures = Procedures(
+                subject_id="12345",
+                subject_procedures=[
+                    Surgery.model_construct(
+                        procedures=[
+                            BrainInjection.model_construct(
+                                injection_materials=[
+                                    ViralMaterial.model_construct(
+                                        name="12345", titer=1
+                                    )
+                                ]
+                            )
+                        ]
+                    )
+                ],
+            )
+            merged = mapper.integrate_injection_materials_into_aind_procedures(
+                procedures, {"12345": tars_material}
+            )
+            material = (
+                merged.subject_procedures[0]
+                .procedures[0]
+                .injection_materials[0]
+            )
+            self.assertIsNone(material.name)
+            self.assertEqual(material.titer, 1)
 
     def test_integrate_injection_materials_no_procedures(self):
         """Tests that nothing breaks if there are no procedures"""
@@ -529,7 +698,12 @@ class TestProceduresMapper(unittest.TestCase):
         )
         tars_mapping = {"12345": tars_material}
         mapper = ProceduresMapper()
-        with suppress_pydantic_serialization_warnings():
+        with (
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             procedures = Procedures(
                 subject_id="12345",
                 subject_procedures=[
@@ -636,7 +810,12 @@ class TestProceduresMapper(unittest.TestCase):
 
     def test_get_protocols_list_missing_procedures(self):
         """Tests protocols list when Surgery has no procedures attribute"""
-        with suppress_pydantic_serialization_warnings():
+        with (
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
             surgery = Surgery.model_construct()
             procedures = Procedures(
                 subject_id="000000", subject_procedures=[surgery]
@@ -894,6 +1073,219 @@ class TestProceduresMapper(unittest.TestCase):
         self.assertIn("Existing note", merged.notes)
         self.assertIn("Overview protocol: dx.doi.org/overview", merged.notes)
         self.assertIn(";", merged.notes)
+
+
+class TestMergeROInjections(unittest.TestCase):
+    """Tests merging RO injections reported by more than one source"""
+
+    RO = get_injection_target("RETRO_ORBITAL")
+    IP = get_injection_target("INTRAPERITONEAL")
+    DAY = date(2023, 6, 12)
+
+    def labtracks(self, start_date=DAY):
+        """Surgery like the LabTracks RO mapping"""
+        return Surgery.model_construct(
+            start_date=start_date,
+            experimenters=["1234"],
+            procedures=[Injection.model_construct(targeted_structure=self.RO)],
+        )
+
+    def las(self, start_date=DAY, ro=True, ip=False):
+        """Surgery like the LAS 2020 mapping"""
+        procedures = []
+        if ip:
+            procedures.append(
+                Injection.model_construct(targeted_structure=self.IP)
+            )
+        if ro:
+            procedures.append(
+                Injection.model_construct(
+                    targeted_structure=self.RO,
+                    injection_materials=[],
+                    dynamics=[
+                        InjectionDynamics.model_construct(
+                            profile="Bolus", volume=None, volume_unit="µL"
+                        )
+                    ],
+                    relative_position=[AnatomicalRelative.LEFT],
+                )
+            )
+        return Surgery.model_construct(
+            start_date=start_date,
+            experimenters=["LAS"],
+            ethics_review_id="2115",
+            procedures=procedures,
+        )
+
+    def exaspim(self, start_date=DAY):
+        """Surgery from the ExaSPIM RO mapping"""
+        tracker = MouseTracker.model_validate(
+            {
+                "num": 1,
+                "virus_mix_total_volume_injected_ro_ul": "100",
+                "virus1": "Ef1a-fDOI-eGFP PHP.eB",
+                "virus1_id": "VT1612g",
+                "virus1_injection_date": start_date.isoformat(),
+                "virus2": "CAG-FLEX-tdTom PHP.eB",
+                "virus2_id": "v162851",
+                "virus2_injection_date": start_date.isoformat(),
+            }
+        )
+        return ExaspimProceduresMapper().build_ro_injection_surgeries(tracker)[
+            0
+        ]
+
+    @staticmethod
+    def merge(labtracks=(), las_2020=(), exaspim=(), others=()):
+        """Run the merge on surgeries listed in mapping order"""
+        procedures = [*labtracks, *las_2020, *others, *exaspim]
+        return ProceduresMapper._merge_ro_injections(
+            procedures,
+            labtracks=list(labtracks),
+            las_2020=list(las_2020),
+            exaspim=list(exaspim),
+        )
+
+    def test_labtracks_and_las(self):
+        """Tests the LAS 2020 surgery is kept with the eye"""
+        las = self.las()
+        with self.assertLogs(level="INFO"):
+            merged = self.merge(labtracks=[self.labtracks()], las_2020=[las])
+        self.assertEqual(1, len(merged))
+        self.assertEqual("2115", merged[0].ethics_review_id)
+        injection = merged[0].procedures[0]
+        self.assertEqual(self.RO, injection.targeted_structure)
+        self.assertEqual(
+            [AnatomicalRelative.LEFT], injection.relative_position
+        )
+        # The input surgery is not changed
+        self.assertIsNot(las, merged[0])
+
+    def test_all_three_sources(self):
+        """Tests ExaSPIM materials and volume fill in the LAS surgery"""
+        merged = self.merge(
+            labtracks=[self.labtracks()],
+            las_2020=[self.las()],
+            exaspim=[self.exaspim()],
+        )
+        self.assertEqual(1, len(merged))
+        self.assertEqual("2115", merged[0].ethics_review_id)
+        injection = merged[0].procedures[0]
+        self.assertIsInstance(injection, Injection)
+        self.assertEqual(
+            ["VT1612g", "v162851"],
+            [
+                m.tars_identifiers.virus_tars_id
+                for m in injection.injection_materials
+            ],
+        )
+        self.assertEqual(1, len(injection.dynamics))
+        self.assertEqual(100000.0, injection.dynamics[0].volume)
+        self.assertEqual(
+            [AnatomicalRelative.LEFT], injection.relative_position
+        )
+
+    def test_labtracks_and_exaspim(self):
+        """Tests the LabTracks surgery is kept with ExaSPIM details"""
+        merged = self.merge(
+            labtracks=[self.labtracks()], exaspim=[self.exaspim()]
+        )
+        self.assertEqual(1, len(merged))
+        self.assertEqual(["1234"], merged[0].experimenters)
+        injection = merged[0].procedures[0]
+        self.assertEqual(2, len(injection.injection_materials))
+        self.assertIsNone(injection.relative_position)
+
+    def test_exaspim_viruses_on_two_dates(self):
+        """Tests each ExaSPIM RO date merges with its own LabTracks task"""
+        later = date(2023, 6, 26)
+        tracker = MouseTracker.model_validate(
+            {
+                "num": 1,
+                "virus_mix_total_volume_injected_ro_ul": "100",
+                "virus1": "Ef1a-fDOI-eGFP PHP.eB",
+                "virus1_injection_date": self.DAY.isoformat(),
+                "virus2": "CAG-FLEX-tdTom PHP.eB",
+                "virus2_injection_date": later.isoformat(),
+            }
+        )
+        exaspim = ExaspimProceduresMapper().build_ro_injection_surgeries(
+            tracker
+        )
+        merged = self.merge(
+            labtracks=[self.labtracks(), self.labtracks(later)],
+            exaspim=exaspim,
+        )
+        self.assertEqual([self.DAY, later], [s.start_date for s in merged])
+        self.assertEqual(
+            [["Ef1a-fDOI-eGFP PHP.eB"], ["CAG-FLEX-tdTom PHP.eB"]],
+            [
+                [m.name for m in s.procedures[0].injection_materials]
+                for s in merged
+            ],
+        )
+
+    def test_las_ip_and_ro_kept_together(self):
+        """Tests only the RO injection in a LAS surgery is replaced"""
+        merged = self.merge(
+            labtracks=[self.labtracks()],
+            las_2020=[self.las(ip=True)],
+            exaspim=[self.exaspim()],
+        )
+        self.assertEqual(1, len(merged))
+        ip, ro = merged[0].procedures
+        self.assertEqual(self.IP, ip.targeted_structure)
+        self.assertEqual(2, len(ro.injection_materials))
+
+    def test_not_merged(self):
+        """Tests surgeries that don't match are returned unchanged"""
+        perfusion = Surgery.model_construct(
+            start_date=self.DAY, procedures=[Perfusion.model_construct()]
+        )
+        cases = {
+            "same-day IP and RO": dict(
+                labtracks=[self.labtracks()],
+                las_2020=[self.las(ro=False, ip=True)],
+            ),
+            "different dates": dict(
+                labtracks=[self.labtracks(date(2023, 6, 13))],
+                las_2020=[self.las()],
+                exaspim=[self.exaspim(date(2023, 6, 14))],
+            ),
+            "two LabTracks RO injections": dict(
+                labtracks=[self.labtracks(), self.labtracks()],
+                las_2020=[self.las()],
+            ),
+            "one source only": dict(
+                exaspim=[self.exaspim()], others=[perfusion]
+            ),
+        }
+        for name, kwargs in cases.items():
+            with self.subTest(name):
+                expected = [
+                    *kwargs.get("labtracks", []),
+                    *kwargs.get("las_2020", []),
+                    *kwargs.get("others", []),
+                    *kwargs.get("exaspim", []),
+                ]
+                merged = self.merge(**kwargs)
+                self.assertEqual(len(expected), len(merged))
+                for e, m in zip(expected, merged):
+                    self.assertIs(e, m)
+
+    def test_order_is_kept(self):
+        """Tests other procedures keep their place"""
+        perfusion = Surgery.model_construct(
+            start_date=self.DAY, procedures=[Perfusion.model_construct()]
+        )
+        merged = self.merge(
+            labtracks=[self.labtracks()],
+            las_2020=[self.las()],
+            others=[perfusion],
+        )
+        self.assertEqual(2, len(merged))
+        self.assertEqual("2115", merged[0].ethics_review_id)
+        self.assertIs(perfusion, merged[1])
 
 
 if __name__ == "__main__":

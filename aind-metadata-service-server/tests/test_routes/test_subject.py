@@ -97,8 +97,8 @@ class TestRoute:
         caplog: pytest.LogCaptureFixture,
     ):
         """
-        Unlikely to ever happen, but we raise a 500 error if there are more
-        than one subjects returned from LabTracks."""
+        Tests a 409 with every subject when LabTracks returns more than one
+        record for a subject ID."""
         mock_lb_api_get.return_value = [
             LabtrackSubject.model_construct(
                 id="632269",
@@ -109,8 +109,13 @@ class TestRoute:
         ]
         mock_mg_api_get.return_value = []
         response = client.get("api/v2/subject/632269")
-        assert caplog is not None
-        assert 500 == response.status_code
+        assert 409 == response.status_code
+        assert 2 == len(response.json())
+        assert (
+            "Multiple LabTracks records found for subject_id"
+            == response.headers["x-error-message"]
+        )
+        assert "Too many responses for 632269!" in caplog.text
 
     def test_get_subject_invalid_id(
         self,

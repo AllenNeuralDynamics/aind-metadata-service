@@ -13,6 +13,7 @@ from aind_data_schema.components.coordinates import (
     CoordinateSystem,
     CoordinateSystemLibrary,
     Direction,
+    ReferenceCoordinateSystem,
     Rotation,
     Translation,
 )
@@ -32,7 +33,6 @@ from aind_data_schema.components.surgery_procedures import (
 from aind_data_schema_models.brain_atlas import CCFv3
 from aind_data_schema_models.coordinates import AnatomicalRelative, Origin
 from aind_data_schema_models.units import (
-    AngleUnit,
     CurrentUnit,
     SizeUnit,
     TimeUnit,
@@ -43,6 +43,11 @@ from aind_sharepoint_service_async_client.models import (
     NSB2019SurgeryStatus,
 )
 from pydantic import ValidationError
+
+from aind_metadata_service_server.mappers.nsb_coordinates import (
+    hemisphere_from_ml,
+    outward_rotation,
+)
 
 
 @dataclass
@@ -381,14 +386,8 @@ class MappedNSBList:
     @property
     def aind_hemisphere2nd_inj(self) -> Optional[AnatomicalRelative]:
         """Maps hemisphere2nd_inj to aind model"""
-        return (
-            None
-            if self._nsb.hemisphere2nd_inj is None
-            else {
-                self._nsb.hemisphere2nd_inj.SELECT: None,
-                self._nsb.hemisphere2nd_inj.LEFT: AnatomicalRelative.LEFT,
-                self._nsb.hemisphere2nd_inj.RIGHT: AnatomicalRelative.RIGHT,
-            }.get(self._nsb.hemisphere2nd_inj, None)
+        return hemisphere_from_ml(
+            self.aind_ml2nd_inj, self._nsb.hemisphere2nd_inj
         )
 
     @property
@@ -758,16 +757,8 @@ class MappedNSBList:
     @property
     def aind_virus_hemisphere(self) -> Optional[AnatomicalRelative]:
         """Maps virus_hemisphere to aind model"""
-        return (
-            None
-            if self._nsb.virus_x0020_hemisphere is None
-            else {
-                self._nsb.virus_x0020_hemisphere.SELECT: None,
-                self._nsb.virus_x0020_hemisphere.LEFT: AnatomicalRelative.LEFT,
-                self._nsb.virus_x0020_hemisphere.RIGHT: (
-                    AnatomicalRelative.RIGHT
-                ),
-            }.get(self._nsb.virus_x0020_hemisphere, None)
+        return hemisphere_from_ml(
+            self.aind_virus_m_l, self._nsb.virus_x0020_hemisphere
         )
 
     @property
@@ -925,28 +916,19 @@ class MappedNSBList:
             and "LAMBDA" in self._nsb.virus_x0020_a_x002f_p.upper()
         ):
             return CoordinateSystem(
-                name="LAMBDA_ARID",
+                name="LAMBDA_ARI",
                 origin=Origin.LAMBDA,
                 axis_unit=SizeUnit.MM,
                 axes=[
                     Axis(name=AxisName.AP, direction=Direction.PA),
                     Axis(name=AxisName.ML, direction=Direction.LR),
                     Axis(name=AxisName.SI, direction=Direction.SI),
-                    Axis(name=AxisName.DEPTH, direction=Direction.UD),
                 ],
             )
         elif (
-            self._nsb.virus_x0020_a_x002f_p
-            and self._nsb.virus_x0020_m_x002f_l
-            and not self._nsb.virus_x0020_d_x002f_v
+            self._nsb.virus_x0020_a_x002f_p and self._nsb.virus_x0020_m_x002f_l
         ):
             return CoordinateSystemLibrary.BREGMA_ARI
-        elif (
-            self._nsb.virus_x0020_a_x002f_p
-            and self._nsb.virus_x0020_m_x002f_l
-            and self._nsb.virus_x0020_d_x002f_v
-        ):
-            return CoordinateSystemLibrary.BREGMA_ARID
 
     @property
     def aind_inj1_dynamics(self) -> InjectionDynamics:
@@ -988,28 +970,19 @@ class MappedNSBList:
             and "LAMBDA" in self._nsb.ap2nd_inj.upper()
         ):
             return CoordinateSystem(
-                name="LAMBDA_ARID",
+                name="LAMBDA_ARI",
                 origin=Origin.LAMBDA,
                 axis_unit=SizeUnit.MM,
                 axes=[
                     Axis(name=AxisName.AP, direction=Direction.PA),
                     Axis(name=AxisName.ML, direction=Direction.LR),
                     Axis(name=AxisName.SI, direction=Direction.SI),
-                    Axis(name=AxisName.DEPTH, direction=Direction.UD),
                 ],
             )
         elif (
-            self._nsb.ap2nd_inj is not None
-            and self._nsb.ml2nd_inj is not None
-            and self._nsb.dv2nd_inj is None
+            self._nsb.ap2nd_inj is not None and self._nsb.ml2nd_inj is not None
         ):
             return CoordinateSystemLibrary.BREGMA_ARI
-        elif (
-            self._nsb.ap2nd_inj is not None
-            and self._nsb.ml2nd_inj is not None
-            and self._nsb.dv2nd_inj is not None
-        ):
-            return CoordinateSystemLibrary.BREGMA_ARID
         else:
             return None
 
@@ -1158,7 +1131,7 @@ class MappedNSBList:
         coordinate_system_name = (
             self.aind_craniotomy_coordinates_reference.name
             if self.aind_craniotomy_coordinates_reference is not None
-            else CoordinateSystemLibrary.BREGMA_ARID.name
+            else CoordinateSystemLibrary.BREGMA_ARI.name
         )
         try:
             return Craniotomy(
@@ -1185,23 +1158,36 @@ class MappedNSBList:
         ml: Optional[float],
         ap: Optional[float],
         depth: Optional[float],
+        along_probe: bool = False,
+        hemisphere: Optional[AnatomicalRelative] = None,
     ) -> List[Union[Translation, Rotation]]:
-        """Get transform"""
+        """
+        Get transform: a global translation to the entry point, an optional
+        rotation, then the depth as a local translation from the entry point.
+        If along_probe is True, the depth runs down a probe's -Y axis
+        (FIBER_PROBE_RSA). Otherwise it runs along the surgery system's +SI
+        (inferior) axis.
+        """
 
         ap = ap if ap is not None else 0
         ml = ml if ml is not None else 0
 
-        if depth is None:
-            translation = Translation(translation=[ap, ml, 0])
-            angles = [angle, 0, 0]
-        else:
-            translation = Translation(translation=[ap, ml, 0, depth])
-            angles = [angle, 0, 0, 0]
+        transform = [Translation(translation=[ap, ml, 0])]
         # Only add a rotation if an angle was provided
-        if angle is None:
-            return [translation]
-        rotation = Rotation(angles=angles, angles_unit=AngleUnit.DEG)
-        return [translation, rotation]
+        if angle is not None:
+            transform.append(outward_rotation(angle, ml, hemisphere))
+        if depth is not None:
+            transform.append(
+                Translation(
+                    translation=(
+                        [0, -depth, 0] if along_probe else [0, 0, depth]
+                    ),
+                    reference_coordinate_system=(
+                        ReferenceCoordinateSystem.LOCAL
+                    ),
+                )
+            )
+        return transform
 
     def get_first_injection_procedure(self) -> BrainInjection:
         """Get first injection procedure"""
@@ -1221,6 +1207,7 @@ class MappedNSBList:
                 ml=self.aind_virus_m_l,
                 ap=self.aind_virus_a_p,
                 depth=self.aind_virus_d_v,
+                hemisphere=self.aind_virus_hemisphere,
             )
             if coordinate_system_name is not None
             else None
@@ -1259,6 +1246,7 @@ class MappedNSBList:
                 ml=self.aind_ml2nd_inj,
                 ap=self.aind_ap2nd_inj,
                 depth=self.aind_dv2nd_inj,
+                hemisphere=self.aind_hemisphere2nd_inj,
             )
             if coordinate_system_name is not None
             else None
@@ -1285,15 +1273,16 @@ class MappedNSBList:
         """Get a fiber implant procedure"""
         # Need to figure out core_diameter, numerical_aperture, total_length,
         probe_implants = []
+        # Origin at the fiber tip. +Y runs up the shaft, so insertion depth is
+        # a local translation along -Y.
         coordinate_system = CoordinateSystem(
-            name="FIBER_PROBE_RSAB",
+            name="FIBER_PROBE_RSA",
             origin=Origin.TIP,
             axis_unit=SizeUnit.MM,
             axes=[
                 Axis(name=AxisName.X, direction=Direction.LR),
                 Axis(name=AxisName.Y, direction=Direction.IS),
                 Axis(name=AxisName.Z, direction=Direction.PA),
-                Axis(name=AxisName.DEPTH, direction=Direction.UD),
             ],
         )
         if self.aind_fiber_implant1:
@@ -1305,6 +1294,8 @@ class MappedNSBList:
                 ml=self.aind_virus_m_l,
                 ap=self.aind_virus_a_p,
                 depth=self.aind_fiber_implant1_dv,
+                hemisphere=self.aind_virus_hemisphere,
+                along_probe=True,
             )
             probe_implants.append(
                 ProbeImplant(
@@ -1312,7 +1303,7 @@ class MappedNSBList:
                     device_config=ProbeConfig(
                         primary_targeted_structure=CCFv3.ROOT,
                         device_name="Probe A",
-                        coordinate_system=coordinate_system,
+                        local_coordinate_system=coordinate_system,
                         transform=transform,
                     ),
                 )
@@ -1326,6 +1317,8 @@ class MappedNSBList:
                 ml=self.aind_virus_m_l,
                 ap=self.aind_virus_a_p,
                 depth=self.aind_fiber_implant2_dv,
+                hemisphere=self.aind_hemisphere2nd_inj,
+                along_probe=True,
             )
             probe_implants.append(
                 ProbeImplant(
@@ -1333,7 +1326,7 @@ class MappedNSBList:
                     device_config=ProbeConfig(
                         primary_targeted_structure=CCFv3.ROOT,
                         device_name="Probe B",
-                        coordinate_system=coordinate_system,
+                        local_coordinate_system=coordinate_system,
                         transform=transform,
                     ),
                 )
@@ -1408,7 +1401,7 @@ class MappedNSBList:
                     anaesthesia=anaesthesia,
                     workstation_id=workstation_id,
                     procedures=procedures,
-                    coordinate_system=coord,
+                    global_coordinate_system=coord,
                 )
             except ValidationError:
                 surgery = Surgery.model_construct(
@@ -1420,7 +1413,7 @@ class MappedNSBList:
                     anaesthesia=anaesthesia,
                     workstation_id=workstation_id,
                     procedures=procedures,
-                    coordinate_system=coord,
+                    global_coordinate_system=coord,
                 )
             surgeries.append(surgery)
 
@@ -1435,6 +1428,7 @@ class MappedNSBList:
                 b2l_dist=self.aind_breg2_lamb,
                 coordinate_system_name=injection.coordinate_system_name,
             )
+            coord = self.aind_inj1_coordinates_reference
             try:
                 anaesthesia = Anaesthetic(
                     anaesthetic_type=self.aind_anaesthetic_type,
@@ -1451,7 +1445,7 @@ class MappedNSBList:
                     workstation_id=workstation_id,
                     procedures=[injection],
                     measured_coordinates=measured_coordinates,
-                    coordinate_system=self.aind_inj1_coordinates_reference,
+                    global_coordinate_system=coord,
                 )
             except ValidationError:
                 anaesthesia = Anaesthetic.model_construct(
@@ -1469,7 +1463,7 @@ class MappedNSBList:
                     workstation_id=workstation_id,
                     procedures=[injection],
                     measured_coordinates=measured_coordinates,
-                    coordinate_system=self.aind_inj1_coordinates_reference,
+                    global_coordinate_system=coord,
                 )
             surgeries.append(surgery)
 
@@ -1487,6 +1481,7 @@ class MappedNSBList:
                 b2l_dist=self.aind_breg2_lamb,
                 coordinate_system_name=injection.coordinate_system_name,
             )
+            coord = self.aind_inj2_coordinates_reference
             try:
                 anaesthesia = Anaesthetic(
                     anaesthetic_type=self.aind_anaesthetic_type,
@@ -1503,7 +1498,7 @@ class MappedNSBList:
                     workstation_id=workstation_id,
                     procedures=[injection],
                     measured_coordinates=measured_coordinates,
-                    coordinate_system=self.aind_inj2_coordinates_reference,
+                    global_coordinate_system=coord,
                 )
             except ValidationError:
                 anaesthesia = Anaesthetic.model_construct(
@@ -1521,7 +1516,7 @@ class MappedNSBList:
                     workstation_id=workstation_id,
                     procedures=[injection],
                     measured_coordinates=measured_coordinates,
-                    coordinate_system=self.aind_inj2_coordinates_reference,
+                    global_coordinate_system=coord,
                 )
             surgeries.append(surgery)
 

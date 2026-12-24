@@ -65,7 +65,7 @@ class TestRoute:
         mock_get_protocols: AsyncMock,
         client: TestClient,
     ):
-        """Tests multiple protocols found scenario"""
+        """Tests a 409 with every protocol when more than one is found"""
         mock_get_protocols.return_value = [
             ProtocolsModel(
                 protocol_type="Specimen Procedures",
@@ -92,7 +92,14 @@ class TestRoute:
             "/api/v2/protocols/Tetrahydrofuran and Dichloromethane"
             " Delipidation of a Whole Mouse Brain"
         )
-        assert 500 == response.status_code
+        assert 409 == response.status_code
+        assert ["1.0", "2.0"] == [
+            protocol["version"] for protocol in response.json()
+        ]
+        assert (
+            "Multiple protocols found for protocol_name"
+            == response.headers["x-error-message"]
+        )
         assert 1 == len(mock_get_protocols.mock_calls)
         mock_get_protocols.assert_called_once_with(
             protocol_name=(

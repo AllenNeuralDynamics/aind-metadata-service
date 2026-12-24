@@ -1,6 +1,7 @@
 """Maps information to aind-data-schema Procedures model."""
 
 import logging
+from collections import defaultdict
 from decimal import Decimal
 from enum import Enum
 from typing import List, Optional, Union
@@ -56,6 +57,9 @@ from aind_metadata_service_server.mappers.nsb2023 import (
     MappedNSBList as MappedNSB2023,
 )
 from aind_metadata_service_server.mappers.perfusion import PerfusionMapper
+from aind_metadata_service_server.mappers.procedures_edge_cases import (
+    skip_duplicate_nsb_rows,
+)
 from aind_metadata_service_server.mappers.specimen_procedures import (
     SpecimenProcedureMapper,
 )
@@ -353,6 +357,112 @@ class ProceduresMapper:
             surgeries.extend(procedures)
         return surgeries
 
+    @staticmethod
+    def _merge_ro_injections(
+        subject_procedures: List,
+        labtracks: List[Surgery],
+        las_2020: List[Surgery],
+        exaspim: List[Surgery],
+    ) -> List:
+        """
+        Merge a retro-orbital injection reported on the same date by more than
+        one of LabTracks, LAS 2020, and ExaSPIM into one injection.
+
+        The merged injection takes materials and dynamics from ExaSPIM, else
+        LAS 2020, and the eye from LAS 2020. It replaces the injection in the
+        LAS 2020 surgery, else the LabTracks one. The other copies are dropped.
+
+        Parameters
+        ----------
+        subject_procedures : List
+            All mapped subject procedures
+        labtracks : List[Surgery]
+            Surgeries mapped from LabTracks
+        las_2020 : List[Surgery]
+            Surgeries mapped from LAS 2020
+        exaspim : List[Surgery]
+            Surgeries mapped from ExaSPIM
+
+        Returns
+        -------
+        List
+            subject_procedures with merged surgeries, in the same order
+        """
+        ro_target = get_injection_target("RETRO_ORBITAL")
+
+        def ro_injections(surgery) -> List:
+            """RO injections in a surgery"""
+            return [
+                p
+                for p in (getattr(surgery, "procedures", None) or [])
+                if isinstance(p, Injection)
+                and getattr(p, "targeted_structure", None) == ro_target
+            ]
+
+        by_date = defaultdict(lambda: defaultdict(list))
+        for source, surgeries in (
+            ("labtracks", labtracks),
+            ("las_2020", las_2020),
+            ("exaspim", exaspim),
+        ):
+            for surgery in surgeries:
+                start_date = getattr(surgery, "start_date", None)
+                if start_date and ro_injections(surgery):
+                    by_date[start_date][source].append(surgery)
+
+        # Keyed by id(surgery); None drops the surgery
+        replacements = {}
+        for start_date, sources in by_date.items():
+            # Skip ambiguous dates: one source has more than one RO injection
+            if len(sources) < 2 or any(
+                len(s) > 1 or len(ro_injections(s[0])) > 1
+                for s in sources.values()
+            ):
+                continue
+            surgery = {k: v[0] for k, v in sources.items()}
+            injection = {k: ro_injections(v)[0] for k, v in surgery.items()}
+            detailed = injection.get("exaspim") or injection.get("las_2020")
+            las_injection = injection.get("las_2020")
+            fields = dict(
+                injection_materials=(
+                    getattr(detailed, "injection_materials", None)
+                    or getattr(las_injection, "injection_materials", None)
+                    or []
+                ),
+                dynamics=getattr(detailed, "dynamics", None) or [],
+                targeted_structure=ro_target,
+                relative_position=getattr(
+                    las_injection, "relative_position", None
+                ),
+            )
+            try:
+                merged = Injection(**fields)
+            except ValidationError:
+                merged = Injection.model_construct(**fields)
+
+            base_key = "las_2020" if "las_2020" in surgery else "labtracks"
+            base = surgery[base_key]
+            procedures = [
+                merged if p is injection[base_key] else p
+                for p in base.procedures
+            ]
+            for other in surgery.values():
+                replacements[id(other)] = None
+            replacements[id(base)] = base.model_copy(
+                update={"procedures": procedures}
+            )
+            logging.info(
+                f"Merged RO injection on {start_date} from "
+                f"{', '.join(sorted(surgery))}"
+            )
+
+        merged_procedures = []
+        for procedure in subject_procedures:
+            procedure = replacements.get(id(procedure), procedure)
+            if procedure is not None:
+                merged_procedures.append(procedure)
+        return merged_procedures
+
     def map_responses_to_aind_procedures(
         self, subject_id: str
     ) -> Union[Procedures, None]:
@@ -371,6 +481,9 @@ class ProceduresMapper:
         """
         subject_procedures = []
         specimen_procedures = []
+        labtracks_surgeries = []
+        las_2020_surgeries = []
+        exaspim_subject_procedures = []
         if self.labtracks_tasks:
             labtracks_surgeries = [
                 self._map_labtracks_task_to_aind_surgery(task)
@@ -396,10 +509,16 @@ class ProceduresMapper:
                 f"Found {len(las_2020_surgeries)} surgeries "
                 f"from LAS2020 for {subject_id}"
             )
-        if self.nsb_2019:
+        nsb_2019 = skip_duplicate_nsb_rows(
+            "NSB2019", subject_id, self.nsb_2019
+        )
+        nsb_2023 = skip_duplicate_nsb_rows(
+            "NSB2023", subject_id, self.nsb_2023
+        )
+        if nsb_2019:
             nsb_2019_surgeries = (
                 self.map_sharepoint_response_to_aind_surgeries(
-                    response=self.nsb_2019,
+                    response=nsb_2019,
                     mapper_cls=MappedNSB2019,
                 )
             )
@@ -408,10 +527,10 @@ class ProceduresMapper:
                 f"Found {len(nsb_2019_surgeries)} surgeries "
                 f"from NSB2019 for {subject_id}"
             )
-        if self.nsb_2023:
+        if nsb_2023:
             nsb_2023_surgeries = (
                 self.map_sharepoint_response_to_aind_surgeries(
-                    response=self.nsb_2023,
+                    response=nsb_2023,
                     mapper_cls=MappedNSB2023,
                 )
             )
@@ -485,6 +604,13 @@ class ProceduresMapper:
                 f"and {len(exaspim_specimen_procedures)} specimen procedures "
                 f"from ExaSPIM Smartsheet for {subject_id}"
             )
+
+        subject_procedures = self._merge_ro_injections(
+            subject_procedures,
+            labtracks=labtracks_surgeries,
+            las_2020=las_2020_surgeries,
+            exaspim=exaspim_subject_procedures,
+        )
 
         if not subject_procedures and not specimen_procedures:
             return None
@@ -617,6 +743,20 @@ class ProceduresMapper:
         return procedures
 
     @staticmethod
+    def _tars_lookup_key(material) -> Optional[str]:
+        """
+        Prep lot to look up in TARS: tars_identifiers.prep_lot_number, else
+        the name, which some sources (e.g. LAS 2020) set to the lot.
+        """
+        lot = getattr(
+            getattr(material, "tars_identifiers", None),
+            "prep_lot_number",
+            None,
+        )
+        key = lot or getattr(material, "name", None)
+        return key.strip() if key else None
+
+    @staticmethod
     def get_virus_strains(procedures: Procedures) -> List:
         """
         Iterates through procedures response and creates list of
@@ -637,11 +777,10 @@ class ProceduresMapper:
                     and procedure.injection_materials
                 ):
                     virus_strains = [
-                        getattr(material, "name").strip()
+                        ProceduresMapper._tars_lookup_key(material)
                         for material in procedure.injection_materials
-                        if getattr(material, "name", None)
                     ]
-                    viruses.extend(virus_strains)
+                    viruses.extend(v for v in virus_strains if v)
         return viruses
 
     @staticmethod
@@ -664,10 +803,13 @@ class ProceduresMapper:
                     for idx, injection_material in enumerate(
                         procedure.injection_materials
                     ):
-                        if isinstance(
-                            injection_material, ViralMaterial
-                        ) and getattr(injection_material, "name", None):
-                            virus_strain = injection_material.name.strip()
+                        virus_strain = ProceduresMapper._tars_lookup_key(
+                            injection_material
+                        )
+                        if (
+                            isinstance(injection_material, ViralMaterial)
+                            and virus_strain
+                        ):
                             viral_info = tars_mapping.get(virus_strain)
                             if viral_info:
                                 info_dict = viral_info.model_dump()
@@ -678,9 +820,17 @@ class ProceduresMapper:
                                 )
                                 if titer is not None:
                                     info_dict["titer"] = titer
-                                new_material = ViralMaterial.model_construct(
-                                    **info_dict
-                                )
+                                try:
+                                    new_material = (
+                                        ViralMaterial.model_validate(info_dict)
+                                    )
+                                except ValidationError:
+                                    # Keep partial TARS data if invalid
+                                    new_material = (
+                                        ViralMaterial.model_construct(
+                                            **info_dict
+                                        )
+                                    )
                                 procedure.injection_materials[idx] = (
                                     new_material
                                 )

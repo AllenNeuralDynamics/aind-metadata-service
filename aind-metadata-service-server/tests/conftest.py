@@ -2,11 +2,9 @@
 
 import json
 import os
-import warnings
-from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Generator
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock
 
 import orcid_service_async_client.exceptions
 import pytest
@@ -27,10 +25,16 @@ from orcid_service_async_client import OrcidId
 from pytest_mock import MockFixture
 from starlette.responses import JSONResponse
 
-from aind_metadata_service_server.main import app
 from aind_metadata_service_server.sessions import (
     get_aind_data_schema_v1_session,
 )
+
+# aind-data-schema warns at import about its DEPTH axes and Field extras
+with (
+    pytest.warns(DeprecationWarning, match="DEPTH axis"),
+    pytest.warns(DeprecationWarning, match="extra keyword arguments"),
+):
+    from aind_metadata_service_server.main import app
 
 RESOURCES_DIR = Path(os.path.dirname(os.path.realpath(__file__))) / "resources"
 
@@ -193,53 +197,3 @@ def mock_smartsheet_exaspim_info():
         "qc_sheet_info": [],
     }
     return ExaSPIMInfo.model_validate(exaspim_data)
-
-
-@contextmanager
-def suppress_pydantic_serialization_warnings():
-    """
-    Context manager to suppress expected Pydantic serialization warnings.
-    """
-    with warnings.catch_warnings():
-        warnings.filterwarnings(
-            "ignore",
-            category=UserWarning,
-            message=".*Pydantic serializer warnings.*",
-        )
-        yield
-
-
-@pytest.fixture(autouse=False)
-def mock_emapa_api():
-    """
-    Fixture to mock the EMAPA ontology API calls.
-
-    This prevents tests from making actual HTTP requests to the external
-    EMAPA ontology service, which can fail if the service is down.
-
-    The fixture mocks common anatomical structures used in injection targets.
-    """
-
-    def mock_search(class_name):
-        """Mock responses for common anatomical structures."""
-        emapa_responses = {
-            "peritoneal cavity": [
-                {
-                    "iri": "http://purl.obolibrary.org/obo/EMAPA_16246",
-                    "label": "peritoneal cavity",
-                }
-            ],
-            "venous sinus": [
-                {
-                    "iri": "http://purl.obolibrary.org/obo/EMAPA_17180",
-                    "label": "venous sinus",
-                }
-            ],
-        }
-        return emapa_responses.get(class_name, [])
-
-    with patch(
-        "aind_data_schema_models.mouse_anatomy.search_emapa_exact_match",
-        side_effect=mock_search,
-    ) as mock:
-        yield mock
