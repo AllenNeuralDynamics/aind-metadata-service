@@ -14,6 +14,7 @@ from aind_data_schema.components.coordinates import (
     CoordinateSystem,
     CoordinateSystemLibrary,
     Direction,
+    ReferenceCoordinateSystem,
     Rotation,
     Translation,
 )
@@ -39,7 +40,6 @@ from aind_data_schema_models.coordinates import AnatomicalRelative, Origin
 from aind_data_schema_models.devices import FerruleMaterial
 from aind_data_schema_models.organizations import Organization
 from aind_data_schema_models.units import (
-    AngleUnit,
     CurrentUnit,
     SizeUnit,
     VolumeUnit,
@@ -56,6 +56,10 @@ from aind_sharepoint_service_async_client.models import (
 from pydantic import BaseModel, ValidationError
 
 from aind_metadata_service_server.mappers.emapa import FRONTONASAL_SUTURE
+from aind_metadata_service_server.mappers.nsb_coordinates import (
+    hemisphere_from_ml,
+    outward_rotation,
+)
 from aind_metadata_service_server.models import IntendedMeasurementInformation
 
 
@@ -270,15 +274,16 @@ class IntendedMeasurementandCoords:
     intended_measurement_Iso: Optional[str] = None
 
 
-# Define BREGMA_ARD coordinate system (3 axes: AP, ML, Depth)
-BREGMA_ARD = CoordinateSystem(
-    name="BREGMA_ARD",
-    origin=Origin.BREGMA,
+# Local coordinate system of an implanted fiber, origin at the tip. +Y runs
+# up the shaft, so insertion depth is a local translation along -Y.
+FIBER_PROBE_RSA = CoordinateSystem(
+    name="FIBER_PROBE_RSA",
+    origin=Origin.TIP,
     axis_unit=SizeUnit.MM,
     axes=[
-        Axis(name=AxisName.AP, direction=Direction.PA),
-        Axis(name=AxisName.ML, direction=Direction.LR),
-        Axis(name=AxisName.DEPTH, direction=Direction.UD),
+        Axis(name=AxisName.X, direction=Direction.LR),
+        Axis(name=AxisName.Y, direction=Direction.IS),
+        Axis(name=AxisName.Z, direction=Direction.PA),
     ],
 )
 
@@ -929,18 +934,8 @@ class MappedNSBList:
     @property
     def aind_burr_3_hemisphere(self) -> Optional[AnatomicalRelative]:
         """Maps burr_3_hemisphere to aind model"""
-        return (
-            None
-            if self._nsb.burr_x0020_3_x0020_hemisphere is None
-            else {
-                self._nsb.burr_x0020_3_x0020_hemisphere.SELECT: None,
-                self._nsb.burr_x0020_3_x0020_hemisphere.LEFT: (
-                    AnatomicalRelative.LEFT
-                ),
-                self._nsb.burr_x0020_3_x0020_hemisphere.RIGHT: (
-                    AnatomicalRelative.RIGHT
-                ),
-            }.get(self._nsb.burr_x0020_3_x0020_hemisphere, None)
+        return hemisphere_from_ml(
+            self.aind_burr3_m_l, self._nsb.burr_x0020_3_x0020_hemisphere
         )
 
     @property
@@ -1087,18 +1082,8 @@ class MappedNSBList:
     @property
     def aind_burr_4_hemisphere(self) -> Optional[AnatomicalRelative]:
         """Maps burr_4_hemisphere to aind model"""
-        return (
-            None
-            if self._nsb.burr_x0020_4_x0020_hemisphere is None
-            else {
-                self._nsb.burr_x0020_4_x0020_hemisphere.SELECT: None,
-                self._nsb.burr_x0020_4_x0020_hemisphere.LEFT: (
-                    AnatomicalRelative.LEFT
-                ),
-                self._nsb.burr_x0020_4_x0020_hemisphere.RIGHT: (
-                    AnatomicalRelative.RIGHT
-                ),
-            }.get(self._nsb.burr_x0020_4_x0020_hemisphere, None)
+        return hemisphere_from_ml(
+            self.aind_burr4_m_l, self._nsb.burr_x0020_4_x0020_hemisphere
         )
 
     @property
@@ -1259,18 +1244,8 @@ class MappedNSBList:
     @property
     def aind_burr_5_hemisphere(self) -> Optional[AnatomicalRelative]:
         """Maps burr_5_hemisphere to aind model"""
-        return (
-            None
-            if self._nsb.burr_x0020_5_x0020_hemisphere is None
-            else {
-                self._nsb.burr_x0020_5_x0020_hemisphere.SELECT: None,
-                self._nsb.burr_x0020_5_x0020_hemisphere.LEFT: (
-                    AnatomicalRelative.LEFT
-                ),
-                self._nsb.burr_x0020_5_x0020_hemisphere.RIGHT: (
-                    AnatomicalRelative.RIGHT
-                ),
-            }.get(self._nsb.burr_x0020_5_x0020_hemisphere, None)
+        return hemisphere_from_ml(
+            self.aind_burr_5_m_l, self._nsb.burr_x0020_5_x0020_hemisphere
         )
 
     @property
@@ -1438,18 +1413,8 @@ class MappedNSBList:
     @property
     def aind_burr_6_hemisphere(self) -> Optional[AnatomicalRelative]:
         """Maps burr_6_hemisphere to aind model"""
-        return (
-            None
-            if self._nsb.burr_x0020_6_x0020_hemisphere is None
-            else {
-                self._nsb.burr_x0020_6_x0020_hemisphere.SELECT: None,
-                self._nsb.burr_x0020_6_x0020_hemisphere.LEFT: (
-                    AnatomicalRelative.LEFT
-                ),
-                self._nsb.burr_x0020_6_x0020_hemisphere.RIGHT: (
-                    AnatomicalRelative.RIGHT
-                ),
-            }.get(self._nsb.burr_x0020_6_x0020_hemisphere, None)
+        return hemisphere_from_ml(
+            self.aind_burr_6_m_l, self._nsb.burr_x0020_6_x0020_hemisphere
         )
 
     @property
@@ -1980,14 +1945,8 @@ class MappedNSBList:
     @property
     def aind_hemisphere2nd_inj(self) -> Optional[AnatomicalRelative]:
         """Maps hemisphere2nd_inj to aind model"""
-        return (
-            None
-            if self._nsb.hemisphere2nd_inj is None
-            else {
-                self._nsb.hemisphere2nd_inj.SELECT: None,
-                self._nsb.hemisphere2nd_inj.LEFT: AnatomicalRelative.LEFT,
-                self._nsb.hemisphere2nd_inj.RIGHT: AnatomicalRelative.RIGHT,
-            }.get(self._nsb.hemisphere2nd_inj, None)
+        return hemisphere_from_ml(
+            self.aind_ml2nd_inj, self._nsb.hemisphere2nd_inj
         )
 
     @property
@@ -2358,16 +2317,8 @@ class MappedNSBList:
     @property
     def aind_virus_hemisphere(self) -> Optional[AnatomicalRelative]:
         """Maps virus_hemisphere to aind model"""
-        return (
-            None
-            if self._nsb.virus_x0020_hemisphere is None
-            else {
-                self._nsb.virus_x0020_hemisphere.SELECT: None,
-                self._nsb.virus_x0020_hemisphere.LEFT: AnatomicalRelative.LEFT,
-                self._nsb.virus_x0020_hemisphere.RIGHT: (
-                    AnatomicalRelative.RIGHT
-                ),
-            }.get(self._nsb.virus_x0020_hemisphere, None)
+        return hemisphere_from_ml(
+            self.aind_virus_m_l, self._nsb.virus_x0020_hemisphere
         )
 
     @property
@@ -2689,11 +2640,7 @@ class MappedNSBList:
                     self.aind_burr_1_injectable_x06,
                 ],
             )
-            coordinate_system = (
-                BREGMA_ARD
-                if coordinate_depth
-                else CoordinateSystemLibrary.BREGMA_ARI
-            )
+            coordinate_system = CoordinateSystemLibrary.BREGMA_ARI
             return BurrHoleInfo(
                 hemisphere=self.aind_virus_hemisphere,
                 coordinate_ml=self.aind_virus_m_l,
@@ -2740,11 +2687,7 @@ class MappedNSBList:
                     self.aind_burr_2_injectable_x06,
                 ],
             )
-            coordinate_system = (
-                BREGMA_ARD
-                if coordinate_depth
-                else CoordinateSystemLibrary.BREGMA_ARI
-            )
+            coordinate_system = CoordinateSystemLibrary.BREGMA_ARI
             return BurrHoleInfo(
                 hemisphere=self.aind_hemisphere2nd_inj,
                 coordinate_ml=self.aind_ml2nd_inj,
@@ -2791,11 +2734,7 @@ class MappedNSBList:
                     self.aind_burr_3_injectable_x06,
                 ],
             )
-            coordinate_system = (
-                BREGMA_ARD
-                if coordinate_depth
-                else CoordinateSystemLibrary.BREGMA_ARI
-            )
+            coordinate_system = CoordinateSystemLibrary.BREGMA_ARI
             return BurrHoleInfo(
                 hemisphere=self.aind_burr_3_hemisphere,
                 coordinate_ml=self.aind_burr3_m_l,
@@ -2841,11 +2780,7 @@ class MappedNSBList:
                     self.aind_burr_4_injectable_x06,
                 ],
             )
-            coordinate_system = (
-                BREGMA_ARD
-                if coordinate_depth
-                else CoordinateSystemLibrary.BREGMA_ARI
-            )
+            coordinate_system = CoordinateSystemLibrary.BREGMA_ARI
             return BurrHoleInfo(
                 hemisphere=self.aind_burr_4_hemisphere,
                 coordinate_ml=self.aind_burr4_m_l,
@@ -2891,11 +2826,7 @@ class MappedNSBList:
                     self.aind_burr_5_injectable_x06,
                 ],
             )
-            coordinate_system = (
-                BREGMA_ARD
-                if coordinate_depth
-                else CoordinateSystemLibrary.BREGMA_ARI
-            )
+            coordinate_system = CoordinateSystemLibrary.BREGMA_ARI
             return BurrHoleInfo(
                 hemisphere=self.aind_burr_5_hemisphere,
                 coordinate_ml=self.aind_burr_5_m_l,
@@ -2941,11 +2872,7 @@ class MappedNSBList:
                     self.aind_burr_6_injectable_x06,
                 ],
             )
-            coordinate_system = (
-                BREGMA_ARD
-                if coordinate_depth
-                else CoordinateSystemLibrary.BREGMA_ARI
-            )
+            coordinate_system = CoordinateSystemLibrary.BREGMA_ARI
             return BurrHoleInfo(
                 hemisphere=self.aind_burr_6_hemisphere,
                 coordinate_ml=self.aind_burr_6_m_l,
@@ -3317,11 +3244,9 @@ class MappedNSBList:
                 ],
             )
 
-        # Prioritize ARD over ARI, and LAMBDA over BREGMA if all are lambda
+        # Use LAMBDA over BREGMA if all are lambda
         names = [s.name for s in systems if s]
-        if any(n.endswith("ARD") for n in names):
-            return BREGMA_ARD
-        elif any(n.endswith("ARI") for n in names):
+        if any(n.endswith("ARI") for n in names):
             if all(n.startswith("LAMBDA") for n in names):
                 return CoordinateSystem(
                     name="LAMBDA_ARI",
@@ -3343,10 +3268,13 @@ class MappedNSBList:
         ml: Optional[Decimal],
         ap: Optional[Decimal],
         depth: Optional[Union[Decimal, List[Decimal]]],
-        surgery_coordinate_system: Optional[CoordinateSystem] = None,
+        along_probe: bool = False,
+        hemisphere: Optional[AnatomicalRelative] = None,
     ) -> List[List[Union[Translation, Rotation]]]:
         """
-        Maps transforms (translations and rotations) for a burr hole.
+        Maps transforms (translations and rotations) for a burr hole: a
+        global translation to the entry point, an optional rotation, then
+        the depth as a local translation from the entry point.
         Parameters
         ----------
         angle: Optional[Decimal]
@@ -3357,8 +3285,11 @@ class MappedNSBList:
             The anteroposterior position.
         depth: Optional[Union[Decimal, List[Decimal]]]
             The depth of the burr hole.
-        surgery_coordinate_system: Optional[CoordinateSystem]
-            The coordinate system for the surgery.
+        along_probe: bool
+            If True, the depth runs down a probe's -Y axis (FIBER_PROBE_RSA).
+            Otherwise it runs along the surgery system's +SI (inferior) axis.
+        hemisphere: Optional[AnatomicalRelative]
+            The side used for outward rotation, falling back to signed ML.
         Returns
         -------
         List[List[Union[Translation, Rotation]]]
@@ -3370,10 +3301,7 @@ class MappedNSBList:
             """Only add a rotation if an angle was provided"""
             if angle is None:
                 return [translation]
-            rotation = Rotation(
-                angles=[float(angle), 0, 0], angles_unit=AngleUnit.DEG
-            )
-            return [translation, rotation]
+            return [translation, outward_rotation(angle, ml, hemisphere)]
 
         # If all coordinates are None, return empty translation
         if ap is None and ml is None and depth is None:
@@ -3382,30 +3310,24 @@ class MappedNSBList:
         # Convert Decimal to float when not None
         ap_val = float(ap) if ap is not None else None
         ml_val = float(ml) if ml is not None else None
-        is_ard = (
-            surgery_coordinate_system is not None
-            and surgery_coordinate_system.name.endswith("ARD")
-        )
+        entry = Translation.model_construct(translation=[ap_val, ml_val, 0])
 
         transforms = []
-        if depth is None:
-            translation = Translation.model_construct(
-                translation=(
-                    [ap_val, ml_val, None] if is_ard else [ap_val, ml_val, 0]
-                )
-            )
-            transforms.append(with_rotation(translation))
-        else:
-            for d in depth:
-                d_val = float(d) if d is not None else None
-                translation = Translation.model_construct(
-                    translation=(
-                        [ap_val, ml_val, d_val]
-                        if is_ard
-                        else [ap_val, ml_val, 0]
+        for d in depth if depth is not None else [None]:
+            transform = with_rotation(entry)
+            if d is not None:
+                d_val = float(d)
+                transform.append(
+                    Translation(
+                        translation=(
+                            [0, -d_val, 0] if along_probe else [0, 0, d_val]
+                        ),
+                        reference_coordinate_system=(
+                            ReferenceCoordinateSystem.LOCAL
+                        ),
                     )
                 )
-                transforms.append(with_rotation(translation))
+            transforms.append(transform)
         return transforms
 
     @staticmethod
@@ -3677,7 +3599,7 @@ class MappedNSBList:
                         ml=burr_hole_info.coordinate_ml,
                         ap=burr_hole_info.coordinate_ap,
                         depth=burr_hole_info.coordinate_depth,
-                        surgery_coordinate_system=surgery_coord_system,
+                        hemisphere=burr_hole_info.hemisphere,
                     )
                     if surgery_coord_system
                     else burr_hole_info.transforms
@@ -3802,14 +3724,6 @@ class MappedNSBList:
                     if len(burr_hole_info.targeted_structure) > 1:
                         other_targets = burr_hole_info.targeted_structure[1:]
 
-                #
-                coordinate_system = CoordinateSystem(
-                    name="TIP_D",
-                    origin=Origin.TIP,
-                    axis_unit=SizeUnit.MM,
-                    axes=[Axis(name=AxisName.DEPTH, direction=Direction.UD)],
-                )
-
                 transforms = self._map_burr_hole_transforms(
                     angle=burr_hole_info.angle,
                     ml=burr_hole_info.coordinate_ml,
@@ -3819,7 +3733,8 @@ class MappedNSBList:
                         if burr_hole_info.fiber_implant_depth
                         else None
                     ),
-                    surgery_coordinate_system=surgery_coord_system,
+                    along_probe=True,
+                    hemisphere=burr_hole_info.hemisphere,
                 )
                 probe_implant_proc = ProbeImplant.model_construct(
                     implanted_device=fiber_probe,
@@ -3827,7 +3742,7 @@ class MappedNSBList:
                         primary_targeted_structure=primary_target,
                         other_targeted_structure=other_targets,
                         device_name=None,  # Will be assigned
-                        local_coordinate_system=coordinate_system,
+                        local_coordinate_system=FIBER_PROBE_RSA,
                         transform=transforms[0],
                     ),
                 )
@@ -3864,7 +3779,12 @@ class MappedNSBList:
                 ),
             }.get(
                 self.aind_headpost_perform_dur,
-                (other_procedures, BREGMA_ARD, None, "NSB"),
+                (
+                    other_procedures,
+                    CoordinateSystemLibrary.BREGMA_ARI,
+                    None,
+                    "NSB",
+                ),
             )
             measured_coordinates = self.map_measured_coordinates(
                 self.aind_breg2_lamb, coord_system
@@ -3960,7 +3880,7 @@ class MappedNSBList:
         if other_procedures:
             self.assign_fiber_probe_names(other_procedures)
             measured_coordinates = self.map_measured_coordinates(
-                self.aind_breg2_lamb, BREGMA_ARD
+                self.aind_breg2_lamb, CoordinateSystemLibrary.BREGMA_ARI
             )
             other_coord_system = self._map_thermistor_coordinate_system(
                 other_procedures, None

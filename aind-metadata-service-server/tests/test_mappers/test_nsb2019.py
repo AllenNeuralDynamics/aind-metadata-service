@@ -12,6 +12,9 @@ from aind_data_schema.components.configs import ProbeConfig
 from aind_data_schema.components.coordinates import (
     CoordinateSystemLibrary,
     Origin,
+    ReferenceCoordinateSystem,
+    Rotation,
+    Translation,
 )
 from aind_data_schema.components.devices import FiberProbe
 from aind_data_schema.components.injection_procedures import (
@@ -27,6 +30,7 @@ from aind_data_schema.components.surgery_procedures import (
 )
 from aind_data_schema_models.coordinates import AnatomicalRelative
 from aind_data_schema_models.units import (
+    AngleUnit,
     CurrentUnit,
     TimeUnit,
     VolumeUnit,
@@ -308,7 +312,7 @@ class TestNSB2019InjectionMapping(TestCase):
         # Coordinate system
         self.assertEqual(
             self.mapper.aind_inj1_coordinates_reference,
-            CoordinateSystemLibrary.BREGMA_ARID,
+            CoordinateSystemLibrary.BREGMA_ARI,
         )
 
         # Injection parameters
@@ -328,6 +332,17 @@ class TestNSB2019InjectionMapping(TestCase):
     def test_has_first_injection_procedure(self):
         """Test detection of first injection procedure"""
         self.assertTrue(self.mapper.has_injection_procedure)
+
+    def test_recorded_side_controls_injection_rotation(self):
+        """Recorded Right takes precedence over negative ML."""
+        data = dict(self.injection_data, Inj1angle0="10 degrees")
+        data["Virus_x0020_Hemisphere"] = "Right"
+        mapper = MappedNSBList(nsb=NSB2019List.model_validate(data))
+        injection = mapper.get_first_injection_procedure()
+        self.assertEqual(
+            injection.relative_position, [AnatomicalRelative.RIGHT]
+        )
+        self.assertEqual(injection.coordinates[0][1].angles, [10, 0, 0])
 
     def test_map_first_injection_procedure(self):
         """Test creation of first BrainInjection procedure"""
@@ -375,7 +390,7 @@ class TestNSB2019InjectionMapping(TestCase):
 
     def test_map_first_injection_coordinate_system(self):
         """Test first injection coordinate system mapping"""
-        # Case 1: LAMBDA_ARID
+        # Case 1: LAMBDA_ARI
         test_data = deepcopy(self.injection_data)
         test_data["Virus_x0020_A_x002f_P"] = "Lambda -1.6"
         test_data["Virus_x0020_M_x002f_L"] = "-3.3"
@@ -384,10 +399,9 @@ class TestNSB2019InjectionMapping(TestCase):
         nsb_model = NSB2019List.model_validate(test_data)
         mapper = MappedNSBList(nsb=nsb_model)
 
-        with pytest.warns(DeprecationWarning, match="DEPTH axis"):
-            coord_sys = mapper.aind_inj1_coordinates_reference
+        coord_sys = mapper.aind_inj1_coordinates_reference
         self.assertIsNotNone(coord_sys)
-        self.assertEqual(coord_sys.name, "LAMBDA_ARID")
+        self.assertEqual(coord_sys.name, "LAMBDA_ARI")
         self.assertEqual(coord_sys.origin, Origin.LAMBDA)
 
         # Case 2: BREGMA_ARI
@@ -402,7 +416,7 @@ class TestNSB2019InjectionMapping(TestCase):
             CoordinateSystemLibrary.BREGMA_ARI,
         )
 
-        # Case 3: BREGMA_ARID
+        # Case 3: BREGMA_ARI
         test_data["Virus_x0020_D_x002f_V"] = "4.3"
 
         nsb_model = NSB2019List.model_validate(test_data)
@@ -410,7 +424,7 @@ class TestNSB2019InjectionMapping(TestCase):
 
         self.assertEqual(
             mapper.aind_inj1_coordinates_reference,
-            CoordinateSystemLibrary.BREGMA_ARID,
+            CoordinateSystemLibrary.BREGMA_ARI,
         )
 
         # Case 4: None
@@ -447,13 +461,13 @@ class TestNSB2019InjectionMapping(TestCase):
         self.assertEqual(mapper.aind_dv2nd_inj, 4.3)
         self.assertEqual(
             mapper.aind_inj2_coordinates_reference,
-            CoordinateSystemLibrary.BREGMA_ARID,
+            CoordinateSystemLibrary.BREGMA_ARI,
         )
         self.assertEqual(mapper.aind_inj2_vol, 500.0)
 
     def test_map_second_injection_coordinate_system(self):
         """Test second injection coordinate system mapping for all cases"""
-        # Case 1: LAMBDA_ARID
+        # Case 1: LAMBDA_ARI
         test_data = deepcopy(self.injection_data)
         test_data["AP2ndInj"] = "Lambda -3.05"
         test_data["ML2ndInj"] = "-0.6"
@@ -462,10 +476,9 @@ class TestNSB2019InjectionMapping(TestCase):
         nsb_model = NSB2019List.model_validate(test_data)
         mapper = MappedNSBList(nsb=nsb_model)
 
-        with pytest.warns(DeprecationWarning, match="DEPTH axis"):
-            coord_sys = mapper.aind_inj2_coordinates_reference
+        coord_sys = mapper.aind_inj2_coordinates_reference
         self.assertIsNotNone(coord_sys)
-        self.assertEqual(coord_sys.name, "LAMBDA_ARID")
+        self.assertEqual(coord_sys.name, "LAMBDA_ARI")
         self.assertEqual(coord_sys.origin, Origin.LAMBDA)
 
         # Case 2: BREGMA_ARI
@@ -480,7 +493,7 @@ class TestNSB2019InjectionMapping(TestCase):
             CoordinateSystemLibrary.BREGMA_ARI,
         )
 
-        # Case 3: BREGMA_ARID
+        # Case 3: BREGMA_ARI
         test_data["DV2ndInj"] = "4.3"
 
         nsb_model = NSB2019List.model_validate(test_data)
@@ -488,7 +501,7 @@ class TestNSB2019InjectionMapping(TestCase):
 
         self.assertEqual(
             mapper.aind_inj2_coordinates_reference,
-            CoordinateSystemLibrary.BREGMA_ARID,
+            CoordinateSystemLibrary.BREGMA_ARI,
         )
 
         # Case 4: None
@@ -614,7 +627,6 @@ class TestNSB2019FiberImplantMapping(TestCase):
     def test_map_fiber_implant_procedures(self):
         """Test creation of ProbeImplant procedures"""
         with (
-            pytest.warns(DeprecationWarning, match="DEPTH axis"),
             pytest.warns(UserWarning, match="Pydantic serializer warnings"),
         ):
             fiber_implants = self.mapper.get_fiber_implants()
@@ -625,6 +637,18 @@ class TestNSB2019FiberImplantMapping(TestCase):
                 self.assertIsInstance(implant.implanted_device, FiberProbe)
                 self.assertIsInstance(implant.device_config, ProbeConfig)
                 self.assertIsInstance(implant.device_config.transform, list)
+                local_cs = implant.device_config.local_coordinate_system
+                self.assertEqual(local_cs.name, "FIBER_PROBE_RSA")
+                self.assertEqual(len(local_cs.axes), 3)
+                self.assertEqual(
+                    implant.device_config.transform[-1],
+                    Translation(
+                        translation=[0, -4.2, 0],
+                        reference_coordinate_system=(
+                            ReferenceCoordinateSystem.LOCAL
+                        ),
+                    ),
+                )
             self.assertEqual(
                 fiber_implants[0].implanted_device.name, "Probe A"
             )
@@ -673,7 +697,6 @@ class TestNSB2019SurgeryIntegration(TestCase):
         cls.nsb_model = NSB2019List.model_validate(cls.full_surgery_data)
         cls.mapper = MappedNSBList(nsb=cls.nsb_model)
         with (
-            pytest.warns(DeprecationWarning, match="DEPTH axis"),
             pytest.warns(UserWarning, match="Pydantic serializer warnings"),
         ):
             cls.surgeries = cls.mapper.get_surgeries()
@@ -747,7 +770,6 @@ class TestNSB2019SurgeryIntegration(TestCase):
         nsb_model = NSB2019List.model_validate(test_data)
         mapper = MappedNSBList(nsb=nsb_model)
         with (
-            pytest.warns(DeprecationWarning, match="DEPTH axis"),
             pytest.warns(UserWarning, match="Pydantic serializer warnings"),
         ):
             surgeries = mapper.get_surgeries()
@@ -827,7 +849,6 @@ class TestNSB2019SurgeryIntegration(TestCase):
         nsb_model = NSB2019List.model_validate(test_data)
         mapper = MappedNSBList(nsb=nsb_model)
         with (
-            pytest.warns(DeprecationWarning, match="DEPTH axis"),
             pytest.warns(UserWarning, match="Pydantic serializer warnings"),
         ):
             surgeries = mapper.get_surgeries()
@@ -863,7 +884,7 @@ class TestNSB2019SurgeryIntegration(TestCase):
             )
             self.assertEqual(
                 second_injection_surgery.global_coordinate_system,
-                CoordinateSystemLibrary.BREGMA_ARID,
+                CoordinateSystemLibrary.BREGMA_ARI,
             )
             self.assertEqual(len(injection.dynamics), 1)
             self.assertEqual(injection.dynamics[0].volume, 500.0)
@@ -890,7 +911,6 @@ class TestNSB2019SurgeryIntegration(TestCase):
         nsb_model = NSB2019List.model_validate(test_data)
         mapper = MappedNSBList(nsb=nsb_model)
         with (
-            pytest.warns(DeprecationWarning, match="DEPTH axis"),
             pytest.warns(UserWarning, match="Pydantic serializer warnings"),
         ):
             surgeries = mapper.get_surgeries()
@@ -978,18 +998,49 @@ class TestNSB2019CoordinateMapping(TestCase):
             ap=1.5,
             depth=3.0,
         )
-        self.assertIsInstance(transform, list)
-        self.assertEqual(len(transform), 2)
+        self.assertEqual(
+            transform,
+            [
+                Translation(translation=[1.5, 2.0, 0]),
+                Rotation(angles=[10.0, 0, 0], angles_unit=AngleUnit.DEG),
+                Translation(
+                    translation=[0, 0, 3.0],
+                    reference_coordinate_system=(
+                        ReferenceCoordinateSystem.LOCAL
+                    ),
+                ),
+            ],
+        )
+
+    def test_map_transform_with_depth_along_probe(self):
+        """Test a probe's depth runs down its -Y axis"""
+        transform = MappedNSBList._get_transform(
+            angle=None, ml=2.0, ap=1.5, depth=3.0, along_probe=True
+        )
+        self.assertEqual(
+            transform,
+            [
+                Translation(translation=[1.5, 2.0, 0]),
+                Translation(
+                    translation=[0, -3.0, 0],
+                    reference_coordinate_system=(
+                        ReferenceCoordinateSystem.LOCAL
+                    ),
+                ),
+            ],
+        )
 
     def test_map_transform_missing_angle(self):
         """Test no Rotation is added when angle is None"""
-        for depth in [None, 3.0]:
+        for depth, expected_len in [(None, 1), (3.0, 2)]:
             with self.subTest(depth=depth):
                 transform = MappedNSBList._get_transform(
                     angle=None, ml=2.0, ap=1.5, depth=depth
                 )
-                self.assertEqual(len(transform), 1)
-                self.assertEqual(transform[0].object_type, "Translation")
+                self.assertEqual(len(transform), expected_len)
+                self.assertTrue(
+                    all(t.object_type == "Translation" for t in transform)
+                )
 
     def test_map_transform_zero_angle(self):
         """Test an explicit 0 angle still produces a Rotation"""

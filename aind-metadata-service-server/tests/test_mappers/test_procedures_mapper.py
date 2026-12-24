@@ -348,7 +348,6 @@ class TestProceduresMapper(unittest.TestCase):
             dataverse_histology=self.dataverse_histology,
         )
         with (
-            pytest.warns(DeprecationWarning, match="DEPTH axis"),
             pytest.warns(
                 DeprecationWarning, match="use global_coordinate_system"
             ),
@@ -729,10 +728,7 @@ class TestProceduresMapper(unittest.TestCase):
             nsb_2023=[],
             nsb_present=[],
         )
-        with pytest.warns(DeprecationWarning, match="DEPTH axis"):
-            procedures = mapper.map_responses_to_aind_procedures(
-                subject_id=None
-            )
+        procedures = mapper.map_responses_to_aind_procedures(subject_id=None)
         self.assertEqual(procedures.subject_id, None)
 
     def test_get_specimen_procedure_protocol_names_delipidation(self):

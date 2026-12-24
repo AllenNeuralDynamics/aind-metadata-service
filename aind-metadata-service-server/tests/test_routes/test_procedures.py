@@ -261,7 +261,6 @@ class TestRoute:
         mock_nsb_present.return_value = []
 
         with (
-            pytest.warns(DeprecationWarning, match="DEPTH axis"),
             pytest.warns(
                 DeprecationWarning, match="use global_coordinate_system"
             ),
@@ -411,7 +410,6 @@ class TestRoute:
         mock_get_histology.return_value = []
 
         with (
-            pytest.warns(DeprecationWarning, match="DEPTH axis"),
             pytest.warns(
                 DeprecationWarning, match="use global_coordinate_system"
             ),
@@ -495,7 +493,6 @@ class TestRoute:
         mock_get_histology.return_value = []
 
         with (
-            pytest.warns(DeprecationWarning, match="DEPTH axis"),
             pytest.warns(
                 DeprecationWarning, match="use global_coordinate_system"
             ),
@@ -595,7 +592,6 @@ class TestRoute:
         mock_get_histology.return_value = []
 
         with (
-            pytest.warns(DeprecationWarning, match="DEPTH axis"),
             pytest.warns(
                 DeprecationWarning, match="use global_coordinate_system"
             ),
@@ -706,7 +702,6 @@ class TestRoute:
         mock_get_histology.return_value = []
 
         with (
-            pytest.warns(DeprecationWarning, match="DEPTH axis"),
             pytest.warns(
                 DeprecationWarning, match="use global_coordinate_system"
             ),
