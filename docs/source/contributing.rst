@@ -7,6 +7,7 @@ We welcome and appreciate contributions or ideas for improvement.
 - `Bug Reports and Feature Requests <#bug-reports-and-feature-requests>`__
 - `Local Installation for Development <#local-installation-for-development>`__
 - `Branches and Pull Requests <#branches-and-pull-requests>`__
+- `Using Claude Code <#using-claude-code>`__
 - `Release Cycles <#release-cycles>`__
 
 Bug Reports and Feature Requests
@@ -211,6 +212,37 @@ that is currently a work-in-progress.
 
 Before requesting a review on a finalized pull request, please verify that the
 automated checks have passed first.
+
+Using Claude Code
+-----------------
+
+The repository includes a ``CLAUDE.md`` file at its root. Claude Code reads it
+automatically at the start of a session, so everyone who uses it follows the
+same ground rules. You are responsible for all code you submit, whether or not
+an AI assistant helped write it. Review the changes and run the checks in
+`Testing and Docstrings <#testing-and-docstrings>`__ before opening a pull
+request.
+
+The file asks Claude Code to:
+
+- State assumptions and ask when requirements are unclear, rather than guess.
+- Write the minimum code that solves the problem.
+- Make surgical changes: every changed line should trace to the request.
+  Unrelated code is mentioned, not edited.
+- Define how to verify the work, such as a failing test, and run it.
+- Never commit tokens, credentials, or secrets.
+- Limit API calls when testing and add escape hatches to loops.
+- Keep code comments to 2 lines.
+
+For commits, pull requests, and issues written with Claude Code:
+
+- Add an ``Assisted-by: Claude:claude-[model]-[version]`` line, for example
+  ``Assisted-by: Claude:claude-sonnet-5.5``. Do not add a ``Co-Authored-By``
+  trailer.
+- Keep commit subjects to 50 characters and body lines to 72 characters, with
+  1 to 2 sentences.
+- Keep pull request summaries and issue descriptions short, ideally under two
+  paragraphs, and do not add links.
 
 Release Cycles
 --------------
