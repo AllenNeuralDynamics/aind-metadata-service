@@ -3,7 +3,7 @@
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from aind_smartsheet_service_async_client.models import FundingModel
+from aind_dataverse_service_async_client.models import FundingModel
 from fastapi.testclient import TestClient
 
 
