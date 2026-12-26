@@ -519,6 +519,32 @@ class TestExaspimInjectionSurgery(TestCase):
         self.assertEqual(dynamics.volume, 500.0)
         self.assertEqual(dynamics.volume_unit, VolumeUnit.NL)
 
+    def test_injection_surgeries_without_date(self):
+        """Test injections without a date are kept, unvalidated"""
+        tracker = MouseTracker.model_validate(
+            {
+                "num": 1,
+                "virus1": "Stereotaxic Virus",
+                "virus1_stereotaxic_volume_injected_nl": "500",
+                "virus2": "RO Virus",
+                "virus_mix_total_volume_injected_ro_ul": "100",
+            }
+        )
+        stx_surgery = self.mapper.build_injection_surgery(tracker)
+        ro_surgeries = self.mapper.build_ro_injection_surgeries(tracker)
+
+        self.assertIsNone(stx_surgery.start_date)
+        self.assertEqual(
+            "Stereotaxic Virus",
+            stx_surgery.procedures[0].injection_materials[0].name,
+        )
+        self.assertEqual(1, len(ro_surgeries))
+        self.assertIsNone(ro_surgeries[0].start_date)
+        self.assertEqual(
+            "RO Virus",
+            ro_surgeries[0].procedures[0].injection_materials[0].name,
+        )
+
     def test_injection_surgery_virus4_stereotaxic_volume(self):
         """Test virus4 uses stereotaxic_volume_injected_nl field"""
         mouse_tracker = MouseTracker.model_construct(

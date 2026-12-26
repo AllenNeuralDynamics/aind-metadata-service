@@ -1182,6 +1182,38 @@ class TestNSB2023FiberImplantMapping(TestCase):
                         proc.implanted_device.name.startswith("Fiber_")
                     )
 
+    def test_get_surgeries_fiber_probe_missing_coordinate(self):
+        """Test a fiber probe with no AP coordinate doesn't stop mapping"""
+        nsb_data = {
+            "FileSystemObjectType": 0,
+            "Id": 15,
+            "Date_x0020_of_x0020_Surgery": "2022-03-15T08:00:00Z",
+            "IACUC_x0020_Protocol_x0020__x002": "2103",
+            "Burr_x0020_hole_x0020_1": "Fiber Implant",
+            "Virus_x0020_M_x002f_L": 2.0,
+            "Virus_x0020_A_x002f_P": 3.0,
+            "Virus_x0020_D_x002f_V": 4.0,
+            "Burr1_x0020_Perform_x0020_During": "Initial Surgery",
+            "Burr_x0020_1_x0020_Fiber_x0020_T": "Standard (Provided by NSB)",
+            "Fiber_x0020_Implant1_x0020_Lengt": "2.0 mm",
+            "Burr_x0020_hole_x0020_2": "Fiber Implant",
+            "ML2ndInj": 1.5,
+            "DV2ndInj": 3.5,
+            "Burr2_x0020_Perform_x0020_During": "Initial Surgery",
+            "Burr_x0020_2_x0020_Fiber_x0020_T": "Standard (Provided by NSB)",
+            "Fiber_x0020_Implant2_x0020_Lengt": "5.0 mm",
+            "SurgeryStatus": "Ready for Feedback",
+        }
+        mapper = MappedNSBList(nsb=NSB2023List.model_validate(nsb_data))
+        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
+            surgeries = mapper.get_surgeries()
+        probe_names = [
+            proc.implanted_device.name
+            for proc in surgeries[0].procedures
+            if isinstance(proc, ProbeImplant)
+        ]
+        self.assertEqual(["Fiber_0", "Fiber_1"], probe_names)
+
     def test_get_surgeries_fiber_implant_in_other_procedures(self):
         """Test fiber implant without during info goes to other_procedures"""
         nsb_data = {
