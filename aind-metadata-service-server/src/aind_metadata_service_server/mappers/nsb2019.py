@@ -875,7 +875,7 @@ class MappedNSBList:
         """Map craniotomy type to size in mm"""
         return (
             None
-            if self.aind_craniotomy_type is None
+            if self._nsb.craniotomy_type is None
             else {
                 self._nsb.craniotomy_type.VISUAL_CORTEX_5MM: 5.0,
                 self._nsb.craniotomy_type.FRONTAL_WINDOW_3MM: 3.0,

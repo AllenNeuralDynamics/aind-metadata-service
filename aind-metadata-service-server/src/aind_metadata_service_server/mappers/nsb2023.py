@@ -3006,15 +3006,22 @@ class MappedNSBList:
                             isinstance(t, Translation)
                             and len(t.translation) >= 2
                         ):
-                            ap = float(t.translation[0])
-                            ml = float(t.translation[1])
+                            ap = t.translation[0]
+                            ml = t.translation[1]
 
                             probes_with_coords.append(
                                 (proc, fiber_probe, probe_config, ap, ml)
                             )
 
-        # Sort by AP descending, ML ascending
-        sorted_probes = sorted(probes_with_coords, key=lambda x: (-x[3], x[4]))
+        # Sort by AP descending, ML ascending. Probes missing AP or ML go last.
+        sorted_probes = sorted(
+            probes_with_coords,
+            key=lambda x: (
+                x[3] is None or x[4] is None,
+                -float(x[3] or 0),
+                float(x[4] or 0),
+            ),
+        )
         for idx, (proc, fiber_probe, probe_config, ap, ml) in enumerate(
             sorted_probes
         ):

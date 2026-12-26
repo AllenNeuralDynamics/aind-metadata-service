@@ -226,6 +226,13 @@ class TestNSB2019CraniotomyMapping(TestCase):
         """Test craniotomy size mapping"""
         self.assertEqual(self.mapper.aind_craniotomy_size, 5.0)
 
+    def test_map_craniotomy_size_without_type(self):
+        """Test craniotomy size is None when the type is empty"""
+        test_data = deepcopy(self.craniotomy_data)
+        del test_data["CraniotomyType"]
+        mapper = MappedNSBList(nsb=NSB2019List.model_validate(test_data))
+        self.assertIsNone(mapper.aind_craniotomy_size)
+
     def test_map_craniotomy_coordinates(self):
         """Test craniotomy coordinate system mapping"""
         coord_sys = self.mapper.aind_craniotomy_coordinates_reference

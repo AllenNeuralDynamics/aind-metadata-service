@@ -405,6 +405,20 @@ class ExaspimProceduresMapper:
             )
         return viruses
 
+    @staticmethod
+    def _injection_surgery(
+        start_date: Optional[date], procedures: List[Injection]
+    ) -> Surgery:
+        """
+        Surgery for the injections. Without an injection date the Surgery is
+        built unvalidated, so the request returns 400 with the data.
+        """
+        if start_date is None:
+            return Surgery.model_construct(
+                start_date=None, procedures=procedures
+            )
+        return Surgery(start_date=start_date, procedures=procedures)
+
     def build_injection_surgery(
         self, mouse_tracker_row: MouseTracker
     ) -> Optional[Surgery]:
@@ -453,10 +467,7 @@ class ExaspimProceduresMapper:
 
         surgery_date = min(injection_dates) if injection_dates else None
 
-        return Surgery(
-            start_date=surgery_date,
-            procedures=injection_objects,
-        )
+        return self._injection_surgery(surgery_date, injection_objects)
 
     def build_ro_injection_surgeries(
         self, mouse_tracker_row: MouseTracker
@@ -503,9 +514,9 @@ class ExaspimProceduresMapper:
             )
 
         return [
-            Surgery(
-                start_date=surgery_date,
-                procedures=[
+            self._injection_surgery(
+                surgery_date,
+                [
                     Injection(
                         injection_materials=materials,
                         dynamics=[
