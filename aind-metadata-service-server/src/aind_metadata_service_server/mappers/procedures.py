@@ -817,6 +817,9 @@ class ProceduresMapper:
                                 info_dict = viral_info.model_dump()
                                 info_dict["object_type"] = "Viral material"
                                 info_dict.pop("stock_titer", None)
+                                # Keep the source's name if TARS has none
+                                if not info_dict.get("name"):
+                                    info_dict["name"] = injection_material.name
                                 titer = getattr(
                                     injection_material, "titer", None
                                 )

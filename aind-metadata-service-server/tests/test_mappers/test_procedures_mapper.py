@@ -643,8 +643,8 @@ class TestProceduresMapper(unittest.TestCase):
             )
             self.assertIsNone(inj.injection_materials[1].titer)
 
-    def test_integrate_injection_materials_invalid_falls_back(self):
-        """Tests invalid TARS data falls back to model_construct"""
+    def test_integrate_injection_materials_keeps_source_name(self):
+        """Tests the source name is kept when TARS has no name"""
         tars_material = ViralMaterialInformation.model_construct(
             name=None, stock_titer=413000000000
         )
@@ -664,6 +664,48 @@ class TestProceduresMapper(unittest.TestCase):
                                 injection_materials=[
                                     ViralMaterial.model_construct(
                                         name="12345", titer=1
+                                    )
+                                ]
+                            )
+                        ]
+                    )
+                ],
+            )
+            merged = mapper.integrate_injection_materials_into_aind_procedures(
+                procedures, {"12345": tars_material}
+            )
+            material = (
+                merged.subject_procedures[0]
+                .procedures[0]
+                .injection_materials[0]
+            )
+            self.assertEqual(material.name, "12345")
+            self.assertEqual(material.titer, 1)
+
+    def test_integrate_injection_materials_invalid_falls_back(self):
+        """Tests invalid TARS data falls back to model_construct"""
+        tars_material = ViralMaterialInformation.model_construct(
+            name=None, stock_titer=413000000000
+        )
+        ids = TarsVirusIdentifiers.model_construct(prep_lot_number="12345")
+        mapper = ProceduresMapper()
+        with (
+            pytest.warns(
+                DeprecationWarning, match="use global_coordinate_system"
+            ),
+            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        ):
+            procedures = Procedures(
+                subject_id="12345",
+                subject_procedures=[
+                    Surgery.model_construct(
+                        procedures=[
+                            BrainInjection.model_construct(
+                                injection_materials=[
+                                    ViralMaterial.model_construct(
+                                        name=None,
+                                        titer=1,
+                                        tars_identifiers=ids,
                                     )
                                 ]
                             )

@@ -241,7 +241,7 @@ class TestRoute:
                 Procedure="Sx-01 Visual Ctx 2P",
                 Test1LookupId=2846,
                 Breg2Lamb=4.5,
-                Iso_x0020_On=1.5,
+                # No Iso_x0020_On, so the anaesthesia duration is invalid
                 HPIsoLevel=2.0,
                 HPRecovery=25,
                 Burr_x0020_hole_x0020_1="Injection",
@@ -260,11 +260,8 @@ class TestRoute:
         ]
         mock_nsb_present.return_value = []
 
-        with (
-            pytest.warns(
-                DeprecationWarning, match="use global_coordinate_system"
-            ),
-            pytest.warns(UserWarning, match="Pydantic serializer warnings"),
+        with pytest.warns(
+            DeprecationWarning, match="use global_coordinate_system"
         ):
             response = client.get("api/v2/procedures/000000")
         assert response.status_code == 400
