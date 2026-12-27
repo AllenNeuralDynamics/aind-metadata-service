@@ -42,6 +42,7 @@ from aind_data_schema_models.organizations import Organization
 from aind_data_schema_models.units import (
     CurrentUnit,
     SizeUnit,
+    TimeUnit,
     VolumeUnit,
 )
 from aind_sharepoint_service_async_client.models import (
@@ -318,6 +319,10 @@ class MappedNSBList:
         r"^[-+]?\d*\.?\d+[eE][-+]?\d+(?![\d.])"
     )
     CONCENTRATION_REGEX = re.compile(r"^(\d+(?:\.\d+)?)\s*mg[/]m[lL]$")
+    # Placeholders and vehicles (ACSF) that don't name a viral material
+    SKIP_MATERIAL_REGEX = re.compile(
+        r"^(x+|0*1?|[~-]|n/?a|tbd|placeholder|acsf)$", re.IGNORECASE
+    )
     LENGTH_MM_REGEX = re.compile(r"^([1-9]\.\d) mm$")
     SPINAL_LOCATION_REGEX = re.compile(
         r"Between_([A-Z]\d+)-([A-Z]\d+)", re.IGNORECASE
@@ -2946,6 +2951,12 @@ class MappedNSBList:
                     concentration_unit="mg/mL",
                 )
                 injection_materials.append(non_viral)
+            elif injectable_material.material and not re.match(
+                self.SKIP_MATERIAL_REGEX, injectable_material.material.strip()
+            ):
+                # Keep the material when its titer is missing or invalid
+                viral = ViralMaterial(name=injectable_material.material)
+                injection_materials.append(viral)
         return injection_materials
 
     @staticmethod
@@ -3001,10 +3012,11 @@ class MappedNSBList:
                 fiber_probe = getattr(proc, "implanted_device", None)
                 if isinstance(fiber_probe, FiberProbe):
                     probe_config = getattr(proc, "device_config", None)
-                    if isinstance(probe_config, ProbeConfig) and hasattr(
-                        probe_config, "transform"
-                    ):
-                        t = probe_config.transform[0]
+                    if isinstance(probe_config, ProbeConfig):
+                        # Probes without AP and ML still get a name
+                        ap = ml = None
+                        transform = getattr(probe_config, "transform", None)
+                        t = transform[0] if transform else None
                         if (
                             isinstance(t, Translation)
                             and len(t.translation) >= 2
@@ -3012,9 +3024,9 @@ class MappedNSBList:
                             ap = t.translation[0]
                             ml = t.translation[1]
 
-                            probes_with_coords.append(
-                                (proc, fiber_probe, probe_config, ap, ml)
-                            )
+                        probes_with_coords.append(
+                            (proc, fiber_probe, probe_config, ap, ml)
+                        )
 
         # Sort by AP descending, ML ascending. Probes missing AP or ML go last.
         sorted_probes = sorted(
@@ -3361,7 +3373,7 @@ class MappedNSBList:
     @staticmethod
     def _map_thermistor_implant() -> DeviceImplant:
         """Maps the thermistor implant. NSB does not record its position."""
-        # Coordinates are fixed based on conversation with Tiffany Ona
+        # Coordinates are fixed based on conversation with scientist
         # (fall 2026)
         return DeviceImplant(
             implanted_device=Device(
@@ -3624,6 +3636,11 @@ class MappedNSBList:
                         dynamics_obj = InjectionDynamics(
                             profile=InjectionProfile.BOLUS,
                             duration=burr_hole_info.inj_duration,
+                            duration_unit=(
+                                TimeUnit.M
+                                if burr_hole_info.inj_duration is not None
+                                else None
+                            ),
                             injection_current=burr_hole_info.inj_current,
                             injection_current_unit=(
                                 CurrentUnit.UA
@@ -3638,6 +3655,11 @@ class MappedNSBList:
                         dynamics_obj = InjectionDynamics.model_construct(
                             profile=InjectionProfile.BOLUS,
                             duration=burr_hole_info.inj_duration,
+                            duration_unit=(
+                                TimeUnit.M
+                                if burr_hole_info.inj_duration is not None
+                                else None
+                            ),
                             injection_current=burr_hole_info.inj_current,
                             injection_current_unit=(
                                 CurrentUnit.UA
@@ -3658,6 +3680,11 @@ class MappedNSBList:
                         dynamics_obj = InjectionDynamics(
                             profile=InjectionProfile.BOLUS,
                             duration=burr_hole_info.inj_duration,
+                            duration_unit=(
+                                TimeUnit.M
+                                if burr_hole_info.inj_duration is not None
+                                else None
+                            ),
                             volume=burr_hole_info.inj_volume,
                             volume_unit=VolumeUnit.NL,
                         )
@@ -3665,6 +3692,11 @@ class MappedNSBList:
                         dynamics_obj = InjectionDynamics.model_construct(
                             profile=InjectionProfile.BOLUS,
                             duration=burr_hole_info.inj_duration,
+                            duration_unit=(
+                                TimeUnit.M
+                                if burr_hole_info.inj_duration is not None
+                                else None
+                            ),
                             volume=burr_hole_info.inj_volume,
                             volume_unit=VolumeUnit.NL,
                         )

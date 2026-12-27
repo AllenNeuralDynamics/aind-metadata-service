@@ -23,6 +23,7 @@ from aind_data_schema.components.coordinates import (
 from aind_data_schema.components.devices import Device, FiberProbe
 from aind_data_schema.components.injection_procedures import (
     NonViralMaterial,
+    ViralMaterial,
 )
 from aind_data_schema.components.subject_procedures import Surgery
 from aind_data_schema.components.surgery_procedures import (
@@ -38,7 +39,7 @@ from aind_data_schema_models.coordinates import AnatomicalRelative, Origin
 from aind_data_schema_models.mouse_anatomy import MouseAnatomyModel
 from aind_data_schema_models.organizations import Organization
 from aind_data_schema_models.registries import Registry
-from aind_data_schema_models.units import AngleUnit, SizeUnit
+from aind_data_schema_models.units import AngleUnit, SizeUnit, TimeUnit
 from aind_sharepoint_service_async_client.models.nsb2023_list import (
     NSB2023List,
 )
@@ -842,6 +843,8 @@ class TestNSB2023InjectionMapping(TestCase):
         )
         self.assertIsNotNone(injection)
         self.assertIsNotNone(injection.dynamics)
+        self.assertEqual(injection.dynamics[0].duration, 10)
+        self.assertEqual(injection.dynamics[0].duration_unit, TimeUnit.M)
 
     def test_get_surgeries_injection_validation_error_nanoject(self):
         """Test nanoject injection dynamics with ValidationError fallback"""
@@ -873,6 +876,7 @@ class TestNSB2023InjectionMapping(TestCase):
         )
         self.assertIsNotNone(injection)
         self.assertIsNotNone(injection.dynamics)
+        self.assertIsNone(injection.dynamics[0].duration_unit)
 
     def test_get_surgeries_injection_dynamics_validation_error(self):
         """Test brain injection with ValidationError fallback"""
@@ -985,6 +989,34 @@ class TestNSB2023InjectionMapping(TestCase):
         self.assertEqual(injection_materials[1].name, "Saline")
         self.assertEqual(injection_materials[1].concentration, Decimal("2.5"))
 
+    def test_map_burr_hole_injection_materials_missing_titer(self):
+        """Test materials without a valid titer are kept, placeholders not"""
+        materials = [
+            InjectableMaterial(material="221118-11"),
+            InjectableMaterial(material="VT6181g", titer_str="N/A"),
+            InjectableMaterial(material="xxx", titer_str="xxx"),
+            InjectableMaterial(material="placeholder ", titer_str="0"),
+            InjectableMaterial(material="ACSF", titer_str="ACSF"),
+            InjectableMaterial(material=None, titer_str="1.0E+12"),
+        ]
+
+        nsb_model = NSB2023List.model_validate(
+            {"FileSystemObjectType": 0, "Id": 1}
+        )
+        mapper = MappedNSBList(nsb=nsb_model)
+
+        injection_materials = mapper.map_burr_hole_injection_materials(
+            materials
+        )
+
+        self.assertEqual(
+            [m.name for m in injection_materials], ["221118-11", "VT6181g"]
+        )
+        self.assertTrue(
+            all(isinstance(m, ViralMaterial) for m in injection_materials)
+        )
+        self.assertIsNone(injection_materials[0].titer)
+
     def test_map_burr_hole_info_with_partial_coordinates(self):
         """Test burr_hole_info when some coordinates are missing"""
         test_data = {
@@ -1035,6 +1067,7 @@ class TestNSB2023InjectionMapping(TestCase):
         self.assertIsNotNone(injection)
         self.assertIsNotNone(injection.dynamics)
         self.assertGreater(len(injection.dynamics), 0)
+        self.assertEqual(injection.dynamics[0].duration_unit, TimeUnit.M)
 
 
 class TestNSB2023FiberImplantMapping(TestCase):
@@ -1215,6 +1248,42 @@ class TestNSB2023FiberImplantMapping(TestCase):
             if isinstance(proc, ProbeImplant)
         ]
         self.assertEqual(["Fiber_0", "Fiber_1"], probe_names)
+
+    def test_get_surgeries_fiber_probe_no_coordinates(self):
+        """Test a fiber probe with no coordinates still gets a name"""
+        nsb_data = {
+            "FileSystemObjectType": 0,
+            "Id": 16,
+            "Date_x0020_of_x0020_Surgery": "2022-03-15T08:00:00Z",
+            "IACUC_x0020_Protocol_x0020__x002": "2103",
+            "Burr_x0020_hole_x0020_1": "Fiber Implant",
+            "Virus_x0020_Hemisphere": "Left",
+            "Virus_x0020_M_x002f_L": -0.85,
+            "Virus_x0020_A_x002f_P": -5.4,
+            "FiberImplant1DV": -2.8,
+            "Burr1_x0020_Perform_x0020_During": "Initial Surgery",
+            "Burr_x0020_1_x0020_Fiber_x0020_t": "Standard (provided by NSB)",
+            "Fiber_x0020_Implant1_x0020_Lengt": "4.5 mm",
+            "Burr_x0020_hole_x0020_5": "Fiber Implant",
+            "Burr5_x0020_Perform_x0020_During": "Initial Surgery",
+            "SurgeryStatus": "Ready for Feedback",
+        }
+        mapper = MappedNSBList(nsb=NSB2023List.model_validate(nsb_data))
+        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
+            surgeries = mapper.get_surgeries()
+        probes = [
+            proc
+            for proc in surgeries[0].procedures
+            if isinstance(proc, ProbeImplant)
+        ]
+        self.assertEqual(
+            ["Fiber_0", "Fiber_1"],
+            [p.implanted_device.name for p in probes],
+        )
+        self.assertEqual(
+            ["Fiber_0", "Fiber_1"],
+            [p.device_config.device_name for p in probes],
+        )
 
     def test_get_surgeries_fiber_implant_in_other_procedures(self):
         """Test fiber implant without during info goes to other_procedures"""
