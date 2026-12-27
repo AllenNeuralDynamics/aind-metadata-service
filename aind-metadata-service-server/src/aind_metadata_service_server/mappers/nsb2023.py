@@ -2937,10 +2937,13 @@ class MappedNSBList:
                 concentration = re.search(
                     self.CONCENTRATION_REGEX, injectable_material.titer_str
                 ).group(1)
-                # missing source info
+                # NSB doesn't record the supplier
                 non_viral = NonViralMaterial.model_construct(
                     name=injectable_material.material,
+                    source=Organization.UNKNOWN,
                     concentration=self._parse_concentration_str(concentration),
+                    # CONCENTRATION_REGEX only matches mg/mL
+                    concentration_unit="mg/mL",
                 )
                 injection_materials.append(non_viral)
         return injection_materials

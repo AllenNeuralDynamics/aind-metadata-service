@@ -978,6 +978,8 @@ class TestNSB2023InjectionMapping(TestCase):
         self.assertIsInstance(injection_materials[0], NonViralMaterial)
         self.assertEqual(injection_materials[0].name, "Muscimol")
         self.assertEqual(injection_materials[0].concentration, Decimal("0.5"))
+        self.assertEqual(injection_materials[0].source, Organization.UNKNOWN)
+        self.assertEqual(injection_materials[0].concentration_unit, "mg/mL")
 
         self.assertIsInstance(injection_materials[1], NonViralMaterial)
         self.assertEqual(injection_materials[1].name, "Saline")

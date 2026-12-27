@@ -4,13 +4,13 @@ from copy import deepcopy
 from unittest import TestCase
 from unittest import main as unittest_main
 
-import pytest
 from aind_data_schema.components.injection_procedures import (
     Injection,
     NonViralMaterial,
 )
 from aind_data_schema.components.subject_procedures import Surgery
 from aind_data_schema_models.coordinates import AnatomicalRelative
+from aind_data_schema_models.organizations import Organization
 from aind_data_schema_models.units import TimeUnit
 from aind_sharepoint_service_async_client.models.las2020_list import (
     Las2020List,
@@ -260,6 +260,7 @@ class TestLAS2020IPInjectionMapping(TestCase):
         self.assertEqual(dose_sub.name, "Heparin")
         self.assertEqual(dose_sub.concentration, 1000.0)
         self.assertEqual(dose_sub.concentration_unit, "u/ml")
+        self.assertEqual(dose_sub.source, Organization.UNKNOWN)
 
     def test_map_dose_volume(self):
         """Test dose volume mapping"""
@@ -302,18 +303,17 @@ class TestLAS2020IPInjectionMapping(TestCase):
 
     def test_map_ip_injection_procedure(self):
         """Test creation of IP Injection procedure"""
-        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
-            surgery = self.mapper.get_surgery(subject_id="000000")
-            self.assertIsNotNone(surgery)
-            ip_injection = next(
-                (p for p in surgery.procedures if isinstance(p, Injection)),
-                None,
-            )
-            self.assertIsNotNone(ip_injection)
-            self.assertEqual(
-                ip_injection.targeted_structure,
-                get_injection_target("INTRAPERITONEAL"),
-            )
+        surgery = self.mapper.get_surgery(subject_id="000000")
+        self.assertIsNotNone(surgery)
+        ip_injection = next(
+            (p for p in surgery.procedures if isinstance(p, Injection)),
+            None,
+        )
+        self.assertIsNotNone(ip_injection)
+        self.assertEqual(
+            ip_injection.targeted_structure,
+            get_injection_target("INTRAPERITONEAL"),
+        )
 
 
 class TestLAS2020RetroOrbitalInjectionMapping(TestCase):
@@ -451,26 +451,24 @@ class TestLAS2020SurgeryIntegration(TestCase):
 
     def test_get_surgery_basic_structure(self):
         """Test basic surgery creation"""
-        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
-            surgery = self.mapper.get_surgery(subject_id="000000")
-            self.assertIsInstance(surgery, Surgery)
-            self.assertIsNotNone(surgery.experimenters)
-            self.assertEqual(surgery.experimenters[0], "LAS-5358")
-            self.assertEqual(surgery.ethics_review_id, "2212")
+        surgery = self.mapper.get_surgery(subject_id="000000")
+        self.assertIsInstance(surgery, Surgery)
+        self.assertIsNotNone(surgery.experimenters)
+        self.assertEqual(surgery.experimenters[0], "LAS-5358")
+        self.assertEqual(surgery.ethics_review_id, "2212")
 
     def test_get_surgery_with_multiple_procedures(self):
         """Test surgery with IP and RO injections"""
-        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
-            surgery = self.mapper.get_surgery(subject_id="000000")
-            self.assertEqual(len(surgery.procedures), 2)
-            self.assertEqual(
-                surgery.procedures[0].targeted_structure,
-                get_injection_target("INTRAPERITONEAL"),
-            )
-            self.assertEqual(
-                surgery.procedures[1].targeted_structure,
-                get_injection_target("RETRO_ORBITAL"),
-            )
+        surgery = self.mapper.get_surgery(subject_id="000000")
+        self.assertEqual(len(surgery.procedures), 2)
+        self.assertEqual(
+            surgery.procedures[0].targeted_structure,
+            get_injection_target("INTRAPERITONEAL"),
+        )
+        self.assertEqual(
+            surgery.procedures[1].targeted_structure,
+            get_injection_target("RETRO_ORBITAL"),
+        )
 
     def test_get_surgery_no_procedures(self):
         """Test surgery returns None when no procedures"""
@@ -488,13 +486,12 @@ class TestLAS2020SurgeryIntegration(TestCase):
 
     def test_get_surgery_wrong_subject_id(self):
         """Test surgery with wrong subject ID for RO injection"""
-        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
-            surgery = self.mapper.get_surgery(subject_id="999999")
-            self.assertEqual(len(surgery.procedures), 1)
-            self.assertEqual(
-                surgery.procedures[0].targeted_structure,
-                get_injection_target("INTRAPERITONEAL"),
-            )
+        surgery = self.mapper.get_surgery(subject_id="999999")
+        self.assertEqual(len(surgery.procedures), 1)
+        self.assertEqual(
+            surgery.procedures[0].targeted_structure,
+            get_injection_target("INTRAPERITONEAL"),
+        )
 
     def test_get_surgery_author_lookup_id(self):
         """Test basic surgery creation"""
@@ -503,12 +500,11 @@ class TestLAS2020SurgeryIntegration(TestCase):
         test_data["AuthorLookupId"] = 6000
         las_model = Las2020List.model_validate(test_data)
         mapper = MappedLASList(las=las_model)
-        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
-            surgery = mapper.get_surgery(subject_id="000000")
-            self.assertIsInstance(surgery, Surgery)
-            self.assertIsNotNone(surgery.experimenters)
-            self.assertEqual(surgery.experimenters[0], "LAS-6000")
-            self.assertEqual(surgery.ethics_review_id, "2212")
+        surgery = mapper.get_surgery(subject_id="000000")
+        self.assertIsInstance(surgery, Surgery)
+        self.assertIsNotNone(surgery.experimenters)
+        self.assertEqual(surgery.experimenters[0], "LAS-6000")
+        self.assertEqual(surgery.ethics_review_id, "2212")
 
     def test_get_surgery_validation_error(self):
         """Test surgery creation with missing start_date (required field)"""
@@ -517,11 +513,10 @@ class TestLAS2020SurgeryIntegration(TestCase):
         las_model = Las2020List.model_validate(test_data)
         mapper = MappedLASList(las=las_model)
 
-        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
-            surgery = mapper.get_surgery(subject_id="000000")
+        surgery = mapper.get_surgery(subject_id="000000")
 
-            self.assertIsNotNone(surgery)
-            self.assertIsNone(surgery.start_date)
+        self.assertIsNotNone(surgery)
+        self.assertIsNone(surgery.start_date)
 
     def test_get_surgery_ip_injection_validation_error(
         self,
@@ -540,13 +535,12 @@ class TestLAS2020SurgeryIntegration(TestCase):
         las_model = Las2020List.model_validate(test_data)
         mapper = MappedLASList(las=las_model)
 
-        with pytest.warns(UserWarning, match="Pydantic serializer warnings"):
-            surgery = mapper.get_surgery(subject_id="000000")
+        surgery = mapper.get_surgery(subject_id="000000")
 
-            self.assertIsNotNone(surgery)
-            self.assertEqual(len(surgery.procedures), 1)
-            ip_injection = surgery.procedures[0]
-            self.assertIsNone(ip_injection.dynamics[0].volume)
+        self.assertIsNotNone(surgery)
+        self.assertEqual(len(surgery.procedures), 1)
+        ip_injection = surgery.procedures[0]
+        self.assertIsNone(ip_injection.dynamics[0].volume)
 
     def test_get_surgery_ro_injection_validation_error(
         self,

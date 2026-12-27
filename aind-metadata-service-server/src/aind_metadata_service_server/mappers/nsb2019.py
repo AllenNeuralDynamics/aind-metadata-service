@@ -1133,11 +1133,13 @@ class MappedNSBList:
             if self.aind_craniotomy_coordinates_reference is not None
             else CoordinateSystemLibrary.BREGMA_ARI.name
         )
+        # Craniotomy.position takes a list of AnatomicalRelative
+        position = [self.aind_hp_loc] if self.aind_hp_loc else None
         try:
             return Craniotomy(
                 craniotomy_type=self.aind_craniotomy_type,
                 coordinate_system_name=coordinate_system_name,
-                position=self.aind_hp_loc,
+                position=position,
                 size=self.aind_craniotomy_size,
                 size_unit=SizeUnit.MM if self.aind_craniotomy_size else None,
                 dura_removed=self.aind_hp_durotomy,
@@ -1146,7 +1148,7 @@ class MappedNSBList:
             return Craniotomy.model_construct(
                 craniotomy_type=self.aind_craniotomy_type,
                 coordinate_system_name=coordinate_system_name,
-                position=self.aind_hp_loc,
+                position=position,
                 size=self.aind_craniotomy_size,
                 size_unit=SizeUnit.MM if self.aind_craniotomy_size else None,
                 dura_removed=self.aind_hp_durotomy,

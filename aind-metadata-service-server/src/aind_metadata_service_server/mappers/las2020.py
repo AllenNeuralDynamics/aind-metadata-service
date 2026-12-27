@@ -16,6 +16,7 @@ from aind_data_schema.components.injection_procedures import (
 )
 from aind_data_schema.components.subject_procedures import Surgery
 from aind_data_schema_models.coordinates import AnatomicalRelative
+from aind_data_schema_models.organizations import Organization
 from aind_data_schema_models.units import TimeUnit, VolumeUnit
 from aind_sharepoint_service_async_client.models import (
     Las2020List,
@@ -165,9 +166,10 @@ class MappedLASList:
                 if parens_match:
                     concentration_value = parens_match.group(1)
                     concentration_unit = parens_match.group(3).lower()
-            # use construct bc missing source
+            # LAS 2020 doesn't record the supplier
             return NonViralMaterial.model_construct(
                 name=material,
+                source=Organization.UNKNOWN,
                 concentration=self._parse_basic_decimal_str(
                     concentration_value
                 ),
@@ -177,6 +179,7 @@ class MappedLASList:
             # If it doesn't match pattern, return full string in name
             return NonViralMaterial.model_construct(
                 name=dose_sub,
+                source=Organization.UNKNOWN,
             )
 
     def _is_scientific_notation(self, value_str: str) -> bool:
