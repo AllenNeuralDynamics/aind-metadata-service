@@ -3012,10 +3012,11 @@ class MappedNSBList:
                 fiber_probe = getattr(proc, "implanted_device", None)
                 if isinstance(fiber_probe, FiberProbe):
                     probe_config = getattr(proc, "device_config", None)
-                    if isinstance(probe_config, ProbeConfig) and hasattr(
-                        probe_config, "transform"
-                    ):
-                        t = probe_config.transform[0]
+                    if isinstance(probe_config, ProbeConfig):
+                        # Probes without AP and ML still get a name
+                        ap = ml = None
+                        transform = getattr(probe_config, "transform", None)
+                        t = transform[0] if transform else None
                         if (
                             isinstance(t, Translation)
                             and len(t.translation) >= 2
@@ -3023,9 +3024,9 @@ class MappedNSBList:
                             ap = t.translation[0]
                             ml = t.translation[1]
 
-                            probes_with_coords.append(
-                                (proc, fiber_probe, probe_config, ap, ml)
-                            )
+                        probes_with_coords.append(
+                            (proc, fiber_probe, probe_config, ap, ml)
+                        )
 
         # Sort by AP descending, ML ascending. Probes missing AP or ML go last.
         sorted_probes = sorted(
