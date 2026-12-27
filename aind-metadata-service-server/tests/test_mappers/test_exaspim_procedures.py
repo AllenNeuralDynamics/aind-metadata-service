@@ -91,10 +91,10 @@ class TestExaspimBasicParsing(TestCase):
     def test_parse_experimenters_single(self):
         """Test parsing single experimenter"""
         sample_tracking = SampleTracking.model_construct(
-            processing_lead="Rajvi Javeri"
+            processing_lead="Person R"
         )
         result = self.mapper._parse_experimenters(sample_tracking)
-        self.assertEqual(result, ["Rajvi Javeri"])
+        self.assertEqual(result, ["Person R"])
 
     def test_parse_experimenters_multiple_comma(self):
         """Test parsing multiple experimenters with comma"""
@@ -623,7 +623,7 @@ class TestExaspimDelipidation(TestCase):
         """Set up test data"""
         cls.sample_tracking_data = {
             "sample": "671477",
-            "processing_lead": "Rajvi Javeri",
+            "processing_lead": "Person R",
             "dcm_delipidation_start": "2023-07-20",
             "dcm_delipidation_end": "2023-08-02",
             "sbip_delipidation_start": "2023-08-03",
@@ -637,7 +637,7 @@ class TestExaspimDelipidation(TestCase):
     def test_build_delipidation(self):
         """Test delipidation procedure creation"""
         result = self.mapper.build_delipidation(
-            self.sample_tracking, "671477", ["Rajvi Javeri"]
+            self.sample_tracking, "671477", ["Person R"]
         )
 
         self.assertIsNotNone(result)
@@ -648,7 +648,7 @@ class TestExaspimDelipidation(TestCase):
         self.assertEqual(result.specimen_id, "671477")
         self.assertEqual(result.start_date, date(2023, 7, 20))
         self.assertEqual(result.end_date, date(2023, 8, 14))
-        self.assertEqual(result.experimenters, ["Rajvi Javeri"])
+        self.assertEqual(result.experimenters, ["Person R"])
 
     def test_delipidation_reagents(self):
         """Test delipidation includes correct reagents"""
@@ -682,7 +682,7 @@ class TestExaspimImmunolabeling(TestCase):
         """Set up test data"""
         cls.sample_tracking_data = {
             "sample": "671477",
-            "processing_lead": "Rajvi Javeri",
+            "processing_lead": "Person R",
             "immuno_primary_ab_start_date": "2023-08-15",
             "immuno_secondary_ab_start_date": "2023-10-19",
             "immuno_primary_antibody1": "Goat Anti-tdT",
@@ -714,7 +714,7 @@ class TestExaspimImmunolabeling(TestCase):
     def test_build_immunolabeling(self):
         """Test immunolabeling procedure creation"""
         result = self.mapper.build_immunolabeling(
-            self.sample_tracking, "671477", ["Rajvi Javeri"]
+            self.sample_tracking, "671477", ["Person R"]
         )
 
         self.assertIsNotNone(result)
@@ -806,7 +806,7 @@ class TestExaspimGelation(TestCase):
         """Set up test data"""
         cls.sample_tracking_data = {
             "sample": "671477",
-            "processing_lead": "Rajvi Javeri",
+            "processing_lead": "Person R",
             "gelation_mbs_start": "2023-11-09",
             "gelation_mbs_end": "2023-11-13",
             "gelation_ac_x_start": "2023-11-13",
@@ -831,7 +831,7 @@ class TestExaspimGelation(TestCase):
     def test_build_gelation(self):
         """Test gelation procedure creation"""
         result = self.mapper.build_gelation(
-            self.sample_tracking, "671477", ["Rajvi Javeri"]
+            self.sample_tracking, "671477", ["Person R"]
         )
 
         self.assertIsNotNone(result)
@@ -885,7 +885,7 @@ class TestExaspimExpansion(TestCase):
         cls.sample_tracking_data = {
             "sample": "671477",
             "status": "Imaged",
-            "processing_lead": "Rajvi Javeri",
+            "processing_lead": "Person R",
         }
         cls.sample_tracking = SampleTracking.model_validate(
             cls.sample_tracking_data
@@ -899,7 +899,7 @@ class TestExaspimExpansion(TestCase):
             self.sample_tracking,
             "671477",
             self.imaging_start_date,
-            ["Rajvi Javeri"],
+            ["Person R"],
         )
 
         self.assertIsNotNone(result)
@@ -980,7 +980,7 @@ class TestExaspimMountingImaging(TestCase):
     def test_build_mounting_and_imaging(self):
         """Test mounting and imaging procedure creation"""
         result = self.mapper.build_mounting_and_imaging(
-            self.imaging_queue, "671477", ["Rajvi Javeri"]
+            self.imaging_queue, "671477", ["Person R"]
         )
 
         self.assertIsNotNone(result)
@@ -1061,7 +1061,7 @@ class TestExaspimFullIntegration(TestCase):
             "sample_tracking_info": [
                 {
                     "sample": "671477",
-                    "processing_lead": "Rajvi Javeri",
+                    "processing_lead": "Person R",
                     "status": "Imaged",
                     "dcm_delipidation_start": "2023-07-20",
                     "sbip_delipidation_end": "2023-08-14",
@@ -1153,7 +1153,7 @@ class TestExaspimFullIntegration(TestCase):
         _, specimen_procs = self.mapper.map_to_exaspim_procedures("671477")
 
         for proc in specimen_procs:
-            self.assertIn("Rajvi Javeri", proc.experimenters)
+            self.assertIn("Person R", proc.experimenters)
 
 
 class TestExaspimEdgeCases(TestCase):
