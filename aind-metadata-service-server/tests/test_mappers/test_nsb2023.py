@@ -23,6 +23,7 @@ from aind_data_schema.components.coordinates import (
 from aind_data_schema.components.devices import Device, FiberProbe
 from aind_data_schema.components.injection_procedures import (
     NonViralMaterial,
+    ViralMaterial,
 )
 from aind_data_schema.components.subject_procedures import Surgery
 from aind_data_schema.components.surgery_procedures import (
@@ -984,6 +985,34 @@ class TestNSB2023InjectionMapping(TestCase):
         self.assertIsInstance(injection_materials[1], NonViralMaterial)
         self.assertEqual(injection_materials[1].name, "Saline")
         self.assertEqual(injection_materials[1].concentration, Decimal("2.5"))
+
+    def test_map_burr_hole_injection_materials_missing_titer(self):
+        """Test materials without a valid titer are kept, placeholders not"""
+        materials = [
+            InjectableMaterial(material="221118-11"),
+            InjectableMaterial(material="VT6181g", titer_str="N/A"),
+            InjectableMaterial(material="xxx", titer_str="xxx"),
+            InjectableMaterial(material="placeholder ", titer_str="0"),
+            InjectableMaterial(material="ACSF", titer_str="ACSF"),
+            InjectableMaterial(material=None, titer_str="1.0E+12"),
+        ]
+
+        nsb_model = NSB2023List.model_validate(
+            {"FileSystemObjectType": 0, "Id": 1}
+        )
+        mapper = MappedNSBList(nsb=nsb_model)
+
+        injection_materials = mapper.map_burr_hole_injection_materials(
+            materials
+        )
+
+        self.assertEqual(
+            [m.name for m in injection_materials], ["221118-11", "VT6181g"]
+        )
+        self.assertTrue(
+            all(isinstance(m, ViralMaterial) for m in injection_materials)
+        )
+        self.assertIsNone(injection_materials[0].titer)
 
     def test_map_burr_hole_info_with_partial_coordinates(self):
         """Test burr_hole_info when some coordinates are missing"""

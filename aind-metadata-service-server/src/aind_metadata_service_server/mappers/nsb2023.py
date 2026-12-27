@@ -318,6 +318,10 @@ class MappedNSBList:
         r"^[-+]?\d*\.?\d+[eE][-+]?\d+(?![\d.])"
     )
     CONCENTRATION_REGEX = re.compile(r"^(\d+(?:\.\d+)?)\s*mg[/]m[lL]$")
+    # Placeholders and vehicles (ACSF) that don't name a viral material
+    SKIP_MATERIAL_REGEX = re.compile(
+        r"^(x+|0*1?|[~-]|n/?a|tbd|placeholder|acsf)$", re.IGNORECASE
+    )
     LENGTH_MM_REGEX = re.compile(r"^([1-9]\.\d) mm$")
     SPINAL_LOCATION_REGEX = re.compile(
         r"Between_([A-Z]\d+)-([A-Z]\d+)", re.IGNORECASE
@@ -2946,6 +2950,12 @@ class MappedNSBList:
                     concentration_unit="mg/mL",
                 )
                 injection_materials.append(non_viral)
+            elif injectable_material.material and not re.match(
+                self.SKIP_MATERIAL_REGEX, injectable_material.material.strip()
+            ):
+                # Keep the material when its titer is missing or invalid
+                viral = ViralMaterial(name=injectable_material.material)
+                injection_materials.append(viral)
         return injection_materials
 
     @staticmethod
