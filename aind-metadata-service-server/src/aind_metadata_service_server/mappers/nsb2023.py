@@ -2942,6 +2942,8 @@ class MappedNSBList:
                     name=injectable_material.material,
                     source=Organization.UNKNOWN,
                     concentration=self._parse_concentration_str(concentration),
+                    # CONCENTRATION_REGEX only matches mg/mL
+                    concentration_unit="mg/mL",
                 )
                 injection_materials.append(non_viral)
         return injection_materials
