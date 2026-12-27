@@ -3373,7 +3373,7 @@ class MappedNSBList:
     @staticmethod
     def _map_thermistor_implant() -> DeviceImplant:
         """Maps the thermistor implant. NSB does not record its position."""
-        # Coordinates are fixed based on conversation with Tiffany Ona
+        # Coordinates are fixed based on conversation with scientist
         # (fall 2026)
         return DeviceImplant(
             implanted_device=Device(
