@@ -249,6 +249,12 @@ class TestNSB2019CraniotomyMapping(TestCase):
         """Test craniotomy position mapping"""
         self.assertEqual(self.mapper.aind_hp_loc, AnatomicalRelative.RIGHT)
 
+    def test_craniotomy_procedure_position_is_list(self):
+        """Test the craniotomy position is a valid list"""
+        craniotomy = self.mapper.get_craniotomy_procedure()
+        self.assertEqual([AnatomicalRelative.RIGHT], craniotomy.position)
+        Craniotomy.model_validate(craniotomy.model_dump())
+
     def test_map_dura_removed(self):
         """Test dura removed flag mapping"""
         self.assertTrue(self.mapper.aind_hp_durotomy)
