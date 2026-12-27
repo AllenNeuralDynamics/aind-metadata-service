@@ -788,6 +788,19 @@ class TestProceduresMapper(unittest.TestCase):
             merged.subject_procedures[0].protocol_id, "dx.doi.org/some/doi/2"
         )
 
+    def test_integrate_protocols_no_experimenter(self):
+        """Tests a Surgery with experimenters [None] is left unchanged"""
+        surgery = Surgery.model_construct(
+            experimenters=[None], protocol_id=None
+        )
+        procedures = Procedures.model_construct(
+            subject_id="12345", subject_procedures=[surgery]
+        )
+        merged = ProceduresMapper().integrate_protocols_into_aind_procedures(
+            procedures, {}
+        )
+        self.assertIsNone(merged.subject_procedures[0].protocol_id)
+
     def test_get_protocols_list(self):
         """Tests that protocols list is created as expected"""
         ionto_inj = BrainInjection.model_construct(

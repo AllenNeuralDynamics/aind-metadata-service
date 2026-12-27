@@ -703,6 +703,8 @@ class ProceduresMapper:
                 isinstance(subject_procedure, Surgery)
                 and hasattr(subject_procedure, "experimenters")
                 and getattr(subject_procedure, "experimenters", [])
+                # LabTracks tasks without an investigator map to [None]
+                and subject_procedure.experimenters[0]
                 and "NSB" in subject_procedure.experimenters[0]
             ):
                 protocol_name = ProtocolNames.SURGERY.value
