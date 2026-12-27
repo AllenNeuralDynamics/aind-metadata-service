@@ -34,6 +34,7 @@ from aind_smartsheet_service_async_client.models import (
     QcSheet,
     SampleTracking,
 )
+from pydantic import ValidationError
 
 from aind_metadata_service_server.mappers.emapa import get_injection_target
 from aind_metadata_service_server.mappers.exaspim_procedures import (
@@ -724,6 +725,20 @@ class TestExaspimImmunolabeling(TestCase):
         self.assertEqual(result.specimen_id, "671477")
         self.assertEqual(result.start_date, date(2023, 8, 15))
         self.assertEqual(result.end_date, date(2023, 10, 19))
+
+    def test_build_immunolabeling_no_antibodies(self):
+        """Test immunolabeling without antibodies is built unvalidated"""
+        sample_tracking = SampleTracking.model_validate(
+            {"immuno_primary_ab_start_date": "2025-04-10"}
+        )
+        result = self.mapper.build_immunolabeling(
+            sample_tracking, "780835", []
+        )
+
+        self.assertEqual(result.procedure_details, [])
+        self.assertEqual(result.start_date, date(2025, 4, 10))
+        with self.assertRaises(ValidationError):
+            SpecimenProcedure.model_validate(result.model_dump())
 
     def test_immunolabeling_reagents_count(self):
         """Test correct number of antibody reagents"""
