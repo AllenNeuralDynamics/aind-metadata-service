@@ -736,7 +736,7 @@ class ExaspimProceduresMapper:
         if qc_notes:
             notes_parts.append(qc_notes)
 
-        return SpecimenProcedure(
+        kwargs = dict(
             procedure_type=SpecimenProcedureType.IMMUNOLABELING,
             procedure_name="Primary + Secondary Immunolabelling",
             specimen_id=specimen_id,
@@ -746,6 +746,10 @@ class ExaspimProceduresMapper:
             procedure_details=reagents,
             notes="; ".join(notes_parts) if notes_parts else None,
         )
+        # Without antibodies, build unvalidated so the request returns 400
+        if not reagents:
+            return SpecimenProcedure.model_construct(**kwargs)
+        return SpecimenProcedure(**kwargs)
 
     def build_gelation(
         self,
