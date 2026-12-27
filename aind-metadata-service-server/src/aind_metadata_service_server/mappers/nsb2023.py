@@ -42,6 +42,7 @@ from aind_data_schema_models.organizations import Organization
 from aind_data_schema_models.units import (
     CurrentUnit,
     SizeUnit,
+    TimeUnit,
     VolumeUnit,
 )
 from aind_sharepoint_service_async_client.models import (
@@ -3634,6 +3635,11 @@ class MappedNSBList:
                         dynamics_obj = InjectionDynamics(
                             profile=InjectionProfile.BOLUS,
                             duration=burr_hole_info.inj_duration,
+                            duration_unit=(
+                                TimeUnit.M
+                                if burr_hole_info.inj_duration is not None
+                                else None
+                            ),
                             injection_current=burr_hole_info.inj_current,
                             injection_current_unit=(
                                 CurrentUnit.UA
@@ -3648,6 +3654,11 @@ class MappedNSBList:
                         dynamics_obj = InjectionDynamics.model_construct(
                             profile=InjectionProfile.BOLUS,
                             duration=burr_hole_info.inj_duration,
+                            duration_unit=(
+                                TimeUnit.M
+                                if burr_hole_info.inj_duration is not None
+                                else None
+                            ),
                             injection_current=burr_hole_info.inj_current,
                             injection_current_unit=(
                                 CurrentUnit.UA
@@ -3668,6 +3679,11 @@ class MappedNSBList:
                         dynamics_obj = InjectionDynamics(
                             profile=InjectionProfile.BOLUS,
                             duration=burr_hole_info.inj_duration,
+                            duration_unit=(
+                                TimeUnit.M
+                                if burr_hole_info.inj_duration is not None
+                                else None
+                            ),
                             volume=burr_hole_info.inj_volume,
                             volume_unit=VolumeUnit.NL,
                         )
@@ -3675,6 +3691,11 @@ class MappedNSBList:
                         dynamics_obj = InjectionDynamics.model_construct(
                             profile=InjectionProfile.BOLUS,
                             duration=burr_hole_info.inj_duration,
+                            duration_unit=(
+                                TimeUnit.M
+                                if burr_hole_info.inj_duration is not None
+                                else None
+                            ),
                             volume=burr_hole_info.inj_volume,
                             volume_unit=VolumeUnit.NL,
                         )

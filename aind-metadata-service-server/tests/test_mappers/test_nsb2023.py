@@ -39,7 +39,7 @@ from aind_data_schema_models.coordinates import AnatomicalRelative, Origin
 from aind_data_schema_models.mouse_anatomy import MouseAnatomyModel
 from aind_data_schema_models.organizations import Organization
 from aind_data_schema_models.registries import Registry
-from aind_data_schema_models.units import AngleUnit, SizeUnit
+from aind_data_schema_models.units import AngleUnit, SizeUnit, TimeUnit
 from aind_sharepoint_service_async_client.models.nsb2023_list import (
     NSB2023List,
 )
@@ -843,6 +843,8 @@ class TestNSB2023InjectionMapping(TestCase):
         )
         self.assertIsNotNone(injection)
         self.assertIsNotNone(injection.dynamics)
+        self.assertEqual(injection.dynamics[0].duration, 10)
+        self.assertEqual(injection.dynamics[0].duration_unit, TimeUnit.M)
 
     def test_get_surgeries_injection_validation_error_nanoject(self):
         """Test nanoject injection dynamics with ValidationError fallback"""
@@ -874,6 +876,7 @@ class TestNSB2023InjectionMapping(TestCase):
         )
         self.assertIsNotNone(injection)
         self.assertIsNotNone(injection.dynamics)
+        self.assertIsNone(injection.dynamics[0].duration_unit)
 
     def test_get_surgeries_injection_dynamics_validation_error(self):
         """Test brain injection with ValidationError fallback"""
@@ -1064,6 +1067,7 @@ class TestNSB2023InjectionMapping(TestCase):
         self.assertIsNotNone(injection)
         self.assertIsNotNone(injection.dynamics)
         self.assertGreater(len(injection.dynamics), 0)
+        self.assertEqual(injection.dynamics[0].duration_unit, TimeUnit.M)
 
 
 class TestNSB2023FiberImplantMapping(TestCase):
